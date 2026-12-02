@@ -23,8 +23,8 @@ export function VideoCard({ v, names }: { v: Video; names: Record<string, string
       <div className="tt-th" style={{ aspectRatio: v.platform === "tiktok" ? "4/3" : "16/9" }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {v.thumbnail_url && <img src={v.thumbnail_url} alt="" loading="lazy" />}
-        <span className={"tt-pf " + v.platform}>{v.platform === "youtube" ? "▶" : "♪"}</span>
-        <span className="tt-pl">▶</span>
+        <span className={"tt-pf " + v.platform}>{v.platform === "youtube" ? <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg> : <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 3h-3v12.2a2.8 2.8 0 1 1-2.8-2.8c.3 0 .6 0 .8.1V9.4a5.8 5.8 0 1 0 5 5.7V8.6A7 7 0 0 0 20 10V7a4 4 0 0 1-4-4z" /></svg>}</span>
+        <span className="tt-pl"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg></span>
         {v.duration_seconds != null && <span className="tt-du">{dur(v.duration_seconds)}</span>}
       </div>
       <div className="tt-vi"><Avatar c={c} />
@@ -81,7 +81,39 @@ export function TubeStyle() {
 .tt-form{display:flex;flex-direction:column;gap:10px;max-width:520px}
 .tt-st{font-size:12px;border-radius:20px;padding:2px 10px;border:1px solid var(--line)}.tt-st.approved{color:#4ade80;border-color:#4ade80}.tt-st.pending{color:#fbbf24;border-color:#fbbf24}.tt-st.rejected{color:var(--red);border-color:var(--red)}
 .tt-foot{margin-top:40px;color:var(--mut);font-size:12px;text-align:center}
+
+.tt{background:radial-gradient(900px 420px at 88% -8%,rgba(255,48,79,.16),transparent 60%),radial-gradient(700px 380px at -6% 6%,rgba(32,217,243,.12),transparent 60%),var(--bg);-webkit-font-smoothing:antialiased}
+.tt-top{position:sticky;top:0;z-index:20;margin:0 -16px 14px;padding:12px 16px;background:rgba(8,9,13,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.08)}
+.tt-btn{position:relative;min-height:44px;justify-content:center;border:1px solid rgba(255,255,255,.18);border-radius:12px;background:rgba(255,255,255,.05);padding:10px 18px;font-weight:600;letter-spacing:.02em;transition:transform .15s,box-shadow .2s,border-color .2s,background .2s}
+.tt-btn:hover{border-color:var(--cy);background:rgba(32,217,243,.08);box-shadow:0 0 0 1px rgba(32,217,243,.3),0 6px 24px rgba(32,217,243,.16)}
+.tt-btn:active{transform:translateY(1px) scale(.99)}
+.tt-btn:focus-visible,.tt-chip:focus-visible,.tt summary:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.tt-btn.red{border-color:transparent;background:linear-gradient(135deg,#ff304f,#ff5a3c 55%,#ff2e93);box-shadow:0 6px 22px rgba(255,48,79,.35)}
+.tt-btn.red:hover{border-color:transparent;background:linear-gradient(135deg,#ff304f,#ff5a3c 55%,#ff2e93);filter:brightness(1.08);box-shadow:0 8px 30px rgba(255,48,79,.5)}
+.tt-btn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+.tt input,.tt select,.tt textarea{min-height:44px;background:rgba(11,13,19,.9);color:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 14px;font:inherit;max-width:100%;transition:border-color .2s,box-shadow .2s}
+.tt input[type=checkbox]{min-height:0;width:auto}
+.tt-form input,.tt-form select,.tt-form textarea{width:100%}
+.tt input:focus,.tt select:focus,.tt textarea:focus{outline:0;border-color:var(--cy);box-shadow:0 0 0 3px rgba(32,217,243,.18)}
+.tt ::placeholder{color:#6b7488}
+.tt-box,.tt-cc,.tt-vc{background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.08);border-radius:16px}
+.tt-vc{transition:transform .2s,border-color .2s,box-shadow .2s}.tt-vc:hover{transform:translateY(-2px);border-color:rgba(32,217,243,.45);box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.tt-hero{border-radius:20px;border:1px solid rgba(255,255,255,.1)}
+.tt h2{font-size:20px;letter-spacing:.01em}
+.tt-st{font-weight:600;letter-spacing:.04em;text-transform:uppercase;font-size:11px;padding:4px 10px;background:rgba(255,255,255,.04)}
+.tt summary{cursor:pointer;color:var(--cy);font-weight:600;padding:6px 0}
+.tt-form label{display:flex;flex-direction:column;gap:6px}
+.tt-adnav{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px}
+.tt-chip{flex:none;border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:8px 16px;font-size:13px;font-weight:600;background:rgba(255,255,255,.04);transition:border-color .2s,background .2s}
+.tt-chip:hover{border-color:var(--cy)}.tt-chip.on{background:linear-gradient(135deg,#ff304f,#ff2e93);border-color:transparent}
+.tt-tile{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:14px}
+.tt-tile b{display:block;font-size:26px;line-height:1.1}.tt-tile span{color:var(--mut);font-size:12px;letter-spacing:.04em;text-transform:uppercase}
 `}</style>;
+}
+
+export function AdminNav({ active }: { active: string }) {
+  const items: [string, string][] = [["/admin", "Vue d’ensemble"], ["/admin/contenu", "Contenu"], ["/admin/couronnes", "Couronnes et paiements"]];
+  return <nav className="tt-adnav">{items.map(([h, l]) => <Link key={h} href={h} className={"tt-chip" + (active === h ? " on" : "")}>{l}</Link>)}</nav>;
 }
 
 export function Shell({ children }: { children: React.ReactNode }) {

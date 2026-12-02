@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { Shell } from "@/components/ui";
+import { Shell, AdminNav } from "@/components/ui";
 
 type E = { id: string; creator_id: string; week_start: string; method: string; amount: number; currency: string; reference: string; status: string; rejection_reason: string | null; created_at: string };
 
@@ -9,7 +9,8 @@ export default function AdminCouronnes() {
   const [email, setEmail] = useState(""); const [pwd, setPwd] = useState("");
   const [ok, setOk] = useState<boolean | undefined>(undefined);
   const [rows, setRows] = useState<E[]>([]); const [names, setNames] = useState<Record<string, string>>({});
-  const [pays, setPays] = useState<any[]>([]); const [mm, setMm] = useState(""); const [msg, setMsg] = useState("");
+  const [pays, setPays] = useState<any[]>([]); const [mo, setMo] = useState(""); const [mv, setMv] = useState(""); const [sps, setSps] = useState<any[]>([]); const [countries, setCountries] = useState<{ code: string; name_fr: string }[]>([]);
+  const [sn, setSn] = useState(""); const [sl, setSl] = useState(""); const [su, setSu] = useState(""); const [sc, setSc] = useState(""); const [sd, setSd] = useState(""); const [se, setSe] = useState(""); const [mm, setMm] = useState(""); const [msg, setMsg] = useState("");
 
   const load = useCallback(async () => {
     const { data: s } = await supabase.auth.getSession();
@@ -24,8 +25,15 @@ export default function AdminCouronnes() {
       const { data: c } = await supabase.from("creator_profiles").select("id,public_name,handle,country_code").in("id", ids);
       setNames(Object.fromEntries((c ?? []).map((x: any) => [x.id, `${x.public_name} (@${x.handle}${x.country_code ? ", " + x.country_code : ""})`])));
     }
+    const { data: sp } = await supabase.from("crown_sponsors").select("*").order("sort_order").order("created_at", { ascending: false });
+    setSps(sp ?? []);
+    const { data: ct } = await supabase.from("countries").select("code,name_fr").order("name_fr");
+    setCountries((ct ?? []) as any);
     const { data: po } = await supabase.from("crown_payouts").select("*").order("created_at", { ascending: false }).limit(100);
     setPays(po ?? []);
+    const { data: ms } = await supabase.from("admin_settings").select("key,value").in("key", ["crown.maya_orange", "crown.maya_moov"]);
+    const gv = (k: string) => { const v = ms?.find((x: any) => x.key === k)?.value; return typeof v === "string" ? v : ""; };
+    setMo(gv("crown.maya_orange")); setMv(gv("crown.maya_moov"));
     const { data: st } = await supabase.from("admin_settings").select("value").eq("key", "crown.mobile_money_info").maybeSingle();
     setMm(typeof st?.value === "string" ? st.value : "");
   }, []);
@@ -47,6 +55,31 @@ export default function AdminCouronnes() {
     const { error } = await supabase.rpc("tubetop_mark_payout_paid", { p_id: id, p_reference: r });
     setMsg(error ? error.message : "Marqué payé."); load();
   }
+  async function addSponsor() {
+    if (sn.trim().length < 2) return setMsg("Nom du sponsor : 2 caractères minimum.");
+    if (!sl.startsWith("https://") || !su.startsWith("https://")) return setMsg("L’adresse du logo et le lien doivent commencer par https://");
+    const { error } = await supabase.from("crown_sponsors").insert({ name: sn.trim(), logo_url: sl.trim(), link_url: su.trim(), country_code: sc || null, starts_on: sd || null, ends_on: se || null });
+    if (error) return setMsg(error.message);
+    setSn(""); setSl(""); setSu(""); setSc(""); setSd(""); setSe(""); setMsg("Sponsor ajouté."); load();
+  }
+  async function toggleSponsor(p: any) {
+    const { error } = await supabase.from("crown_sponsors").update({ is_active: !p.is_active }).eq("id", p.id);
+    setMsg(error ? error.message : ""); load();
+  }
+  async function deleteSponsor(p: any) {
+    if (!confirm(`Supprimer le sponsor « ${p.name} » ?`)) return;
+    const { error } = await supabase.from("crown_sponsors").delete().eq("id", p.id);
+    setMsg(error ? error.message : "Sponsor supprimé."); load();
+  }
+  async function saveMaya() {
+    const r1 = await supabase.from("admin_settings").update({ value: mo.trim() }).eq("key", "crown.maya_orange");
+    const r2 = await supabase.from("admin_settings").update({ value: mv.trim() }).eq("key", "crown.maya_moov");
+    setMsg(r1.error || r2.error ? (r1.error ?? r2.error)!.message : "Numéros Maya-Pay enregistrés.");
+  }
+  async function syncMaya() {
+    const { data, error } = await supabase.functions.invoke("crown-maya", { body: { action: "sync" } });
+    setMsg(error ? "Vérification impossible : " + error.message : `${data?.checked ?? 0} paiement(s) vérifié(s), ${data?.approved ?? 0} validé(s).`); load();
+  }
   async function saveMm() {
     const { error } = await supabase.from("admin_settings").update({ value: mm.trim() }).eq("key", "crown.mobile_money_info");
     setMsg(error ? error.message : "Infos Mobile Money enregistrées.");
@@ -62,13 +95,41 @@ export default function AdminCouronnes() {
         <p className="tt-msg" style={{ margin: 0 }}>{msg || "Réservé aux administrateurs."}</p></div></div></Shell>
   );
   return (
-    <Shell><h2>Admin — Participations Roi / Reine</h2>
+    <Shell><AdminNav active="/admin/couronnes" /><h2>Participations Roi et Reine</h2>
+      <div className="tt-box"><div className="tt-form">
+        <b>Paiement automatique Maya-Pay (Mali, 1000 FCFA)</b>
+        <input placeholder="Numéro marchand Orange Money" value={mo} onChange={(e) => setMo(e.target.value)} />
+        <input placeholder="Numéro marchand Moov Money" value={mv} onChange={(e) => setMv(e.target.value)} />
+        <button className="tt-btn" onClick={saveMaya}>Enregistrer les numéros</button>
+        <button className="tt-btn red" onClick={syncMaya}>Vérifier les paiements maintenant</button>
+        <small style={{ color: "var(--mut)" }}>Au moins un numéro est nécessaire pour ouvrir le paiement automatique. Les participations sont validées dès que Maya-Pay confirme le SMS.</small>
+      </div></div>
       <div className="tt-box"><div className="tt-form">
         <b>Paiement Mobile Money (Mali, 1000 FCFA)</b>
         <input placeholder="Ex. Orange Money 76 00 00 00 — Nom du titulaire" value={mm} onChange={(e) => setMm(e.target.value)} />
         <button className="tt-btn" onClick={saveMm}>Enregistrer</button>
         <small style={{ color: "var(--mut)" }}>Tant que ce champ est vide, les créateurs maliens ne peuvent pas payer.</small>
       </div></div>
+      <div className="tt-box"><div className="tt-form">
+        <b>Sponsors du panneau Roi et Reine</b>
+        <input placeholder="Nom du sponsor" maxLength={80} value={sn} onChange={(e) => setSn(e.target.value)} />
+        <input placeholder="Adresse du logo (https://…)" value={sl} onChange={(e) => setSl(e.target.value)} />
+        <input placeholder="Lien du site (https://…)" value={su} onChange={(e) => setSu(e.target.value)} />
+        <select value={sc} onChange={(e) => setSc(e.target.value)}><option value="">Tous les pays (global)</option>{countries.map((c) => <option key={c.code} value={c.code}>{c.name_fr}</option>)}</select>
+        <label style={{ fontSize: 12, color: "var(--mut)" }}>Début (facultatif)<input type="date" value={sd} onChange={(e) => setSd(e.target.value)} /></label>
+        <label style={{ fontSize: 12, color: "var(--mut)" }}>Fin (facultatif)<input type="date" value={se} onChange={(e) => setSe(e.target.value)} /></label>
+        <button className="tt-btn red" onClick={addSponsor}>Ajouter le sponsor</button>
+        <small style={{ color: "var(--mut)" }}>Le panneau reste sans bandeau tant qu’aucun sponsor n’est actif et dans ses dates. Un logo sur fond transparent ou blanc rend mieux.</small>
+      </div></div>
+      {sps.map((p) => { const today = new Date().toISOString().slice(0, 10); const live = p.is_active && (!p.starts_on || p.starts_on <= today) && (!p.ends_on || p.ends_on >= today);
+        return <div className="tt-box" key={p.id} style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+          <span style={{ background: "#fff", borderRadius: 8, padding: "6px 10px", display: "inline-flex" }}><img src={p.logo_url} alt={p.name} style={{ height: 28, width: "auto", maxWidth: 100, objectFit: "contain" }} /></span>
+          <div style={{ flex: 1, minWidth: 160 }}><b>{p.name}</b>
+            <div style={{ color: "var(--mut)", fontSize: 12, wordBreak: "break-all" }}>{p.country_code ?? "Global"}{p.starts_on ? ` · du ${p.starts_on}` : ""}{p.ends_on ? ` · au ${p.ends_on}` : ""}</div></div>
+          <span className={"tt-st " + (live ? "approved" : "pending")}>{live ? "En ligne" : p.is_active ? "Hors dates" : "Désactivé"}</span>
+          <button className="tt-btn" onClick={() => toggleSponsor(p)}>{p.is_active ? "Désactiver" : "Activer"}</button>
+          <button className="tt-btn" onClick={() => deleteSponsor(p)}>Supprimer</button>
+        </div>; })}
       <div className="tt-box"><div className="tt-form">
         <b>Gains de la semaine passée (70 % aux gagnants, 30 % plateforme)</b>
         <button className="tt-btn red" onClick={compute}>Calculer les gains</button>

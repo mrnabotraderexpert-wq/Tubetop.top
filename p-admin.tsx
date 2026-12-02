@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 
 type Row = Record<string, any>;
@@ -77,8 +78,8 @@ export default function GlobalContentManager() {
   useEffect(() => { if (isAdmin && tab === "candidates") loadCands(); }, [isAdmin, tab, statusF, jobF, loadCands]);
 
   function report(r: Row, label: string) {
-    if (r.error) { say(`✗ ${label} : ${r.error}`); return false; }
-    say(`✓ ${label} — ${r.pending ?? 0} à valider, ${r.duplicates ?? 0} doublons${r.mode === "search" ? " (recherche par popularité)" : ""}${r.imported ? `, importés : ${JSON.stringify(r.imported)}` : ""}`);
+    if (r.error) { say(`Erreur : ${label} : ${r.error}`); return false; }
+    say(`${label} — ${r.pending ?? 0} à valider, ${r.duplicates ?? 0} doublons${r.mode === "search" ? " (recherche par popularité)" : ""}${r.imported ? `, importés : ${JSON.stringify(r.imported)}` : ""}`);
     return true;
   }
   async function run(label: string, body: Row) {
@@ -98,10 +99,10 @@ export default function GlobalContentManager() {
     setBusy(true); let offset: number | null = 0; let n = 0;
     while (offset !== null) {
       const r: Row = await call({ action: "import_popular_bulk", offset, batch: 20, per_country: 10, region: bulkRegion || undefined, category: category || undefined, auto_import: direct });
-      if (r.error) { say(`✗ Import massif : ${r.error}`); break; }
+      if (r.error) { say(`Erreur : Import massif : ${r.error}`); break; }
       n += r.countries_processed ?? 0;
       say(`Lot ${n}/${r.countries_total} pays — ${r.pending} à valider, ${r.duplicates} doublons, ${r.units} unités API${r.errors?.length ? `, ${r.errors.length} pays en erreur` : ""}`);
-      if (r.quota_reached) { say("⚠ Quota journalier atteint : relancez demain, l’import reprendra avec les nouveaux contenus."); break; }
+      if (r.quota_reached) { say("Attention : Quota journalier atteint : relancez demain, l’import reprendra avec les nouveaux contenus."); break; }
       offset = r.next_offset ?? null;
     }
     setJobF(null); setStatusF("pending"); setBusy(false); say("Import massif terminé."); setTab("candidates"); loadCands(null, "pending");
@@ -118,7 +119,7 @@ export default function GlobalContentManager() {
     if (!ids.size) return say("Sélectionnez au moins un élément");
     setBusy(true);
     const { data, error } = await supabase.rpc("tubetop_import_candidates", { p_candidate_ids: [...ids] });
-    say(error ? `✗ ${error.message}` : `✓ Importés : ${data.imported}, doublons : ${data.duplicates}, erreurs : ${data.errors}`);
+    say(error ? `Erreur : ${error.message}` : `Importés : ${data.imported}, doublons : ${data.duplicates}, erreurs : ${data.errors}`);
     setBusy(false); loadCands();
   }
   async function reject() {
@@ -150,24 +151,24 @@ export default function GlobalContentManager() {
     let reason: string | null = null;
     if (!approve) { reason = prompt("Motif du refus (visible par le créateur) :"); if (reason === null) return; }
     const { error } = await supabase.rpc("tubetop_review_link", { p_link_id: l.id, p_approve: approve, p_reason: reason });
-    say(error ? `✗ ${error.message}` : approve ? "Lien approuvé" : "Lien refusé"); loadLinks();
+    say(error ? `Erreur : ${error.message}` : approve ? "Lien approuvé" : "Lien refusé"); loadLinks();
   }
   useEffect(() => { if (isAdmin && tab === "links") loadLinks(); }, [isAdmin, tab, loadLinks]);
   useEffect(() => { if (!isAdmin) return; if (tab === "catalog" || tab === "selections") loadCatalog(); if (tab === "logs") loadLogs(); }, [isAdmin, tab, loadCatalog, loadLogs]);
 
   async function feature(v: Row) {
     const { error } = await supabase.rpc("tubetop_set_featured", { p_video_id: v.id, p_featured: !v.is_featured, p_rank: null });
-    say(error ? `✗ ${error.message}` : v.is_featured ? "Retiré de la vedette" : "Mis en vedette"); loadCatalog();
+    say(error ? `Erreur : ${error.message}` : v.is_featured ? "Retiré de la vedette" : "Mis en vedette"); loadCatalog();
   }
   async function remove(v: Row) {
     if (!confirm(`Retirer « ${v.title} » du catalogue ?`)) return;
     const { error } = await supabase.rpc("tubetop_apply_moderation", { p_target_type: "video", p_target_id: v.id, p_action: "remove_video", p_reason: "Retrait par l’administrateur (Global Content Manager)" });
-    say(error ? `✗ ${error.message}` : "Contenu retiré"); loadCatalog();
+    say(error ? `Erreur : ${error.message}` : "Contenu retiré"); loadCatalog();
   }
   async function addToSelection(videoId: string, selectionId: string) {
     if (!selectionId) return;
     const { error } = await supabase.from("editorial_items").insert({ selection_id: selectionId, video_id: videoId });
-    say(error ? `✗ ${error.message}` : "Ajouté à la sélection");
+    say(error ? `Erreur : ${error.message}` : "Ajouté à la sélection");
   }
   async function createSelection() {
     if (nsTitle.trim().length < 2) return say("Titre requis");
@@ -175,15 +176,15 @@ export default function GlobalContentManager() {
       section: nsSection, title: nsTitle.trim(), country_code: nsCountry || null,
       starts_at: nsStart ? new Date(nsStart).toISOString() : null, ends_at: nsEnd ? new Date(nsEnd).toISOString() : null,
     });
-    say(error ? `✗ ${error.message}` : "Sélection créée"); setNsTitle(""); loadCatalog();
+    say(error ? `Erreur : ${error.message}` : "Sélection créée"); setNsTitle(""); loadCatalog();
   }
   async function toggleSync(on: boolean) {
     const { error } = await supabase.from("admin_settings").upsert({ key: "import.sync_enabled", value: on });
-    if (!error) setSyncOn(on); say(error ? `✗ ${error.message}` : on ? "Synchronisation activée" : "Synchronisation désactivée");
+    if (!error) setSyncOn(on); say(error ? `Erreur : ${error.message}` : on ? "Synchronisation activée" : "Synchronisation désactivée");
   }
   async function syncNow() {
     setBusy(true); const r = await call({ action: "sync" });
-    say(r.error ? `✗ Sync : ${r.error}` : r.skipped ? "Sync désactivée" : `✓ Sync : ${r.checked} vérifiés, ${r.updated} à jour, ${r.unavailable} indisponibles, ${r.units} unités`);
+    say(r.error ? `Erreur : Sync : ${r.error}` : r.skipped ? "Sync désactivée" : `Sync : ${r.checked} vérifiés, ${r.updated} à jour, ${r.unavailable} indisponibles, ${r.units} unités`);
     setBusy(false); loadLogs();
   }
 
@@ -207,7 +208,7 @@ export default function GlobalContentManager() {
 
   return (
     <div className="gcm"><Style />
-      <header><div className="logo">TUBE<b>TOP</b></div><h1>GLOBAL CONTENT MANAGER</h1></header>
+      <header><div className="logo">TUBE<b>TOP</b></div><h1>GLOBAL CONTENT MANAGER</h1><span style={{ flex: 1 }} /><Link className="btn sm" href="/admin">Vue d’ensemble</Link><Link className="btn sm" href="/admin/couronnes">Couronnes et paiements</Link></header>
       <nav>
         {([["import", "Importer"], ["candidates", "À valider"], ["catalog", "Catalogue"], ["selections", "Sélections"], ["links", "Liens promo"], ["logs", "Sync & journal"]] as const).map(([k, l]) =>
           <button key={k} className={"pill" + (tab === k ? " on" : "")} onClick={() => setTab(k)}>{l}</button>)}
@@ -217,20 +218,20 @@ export default function GlobalContentManager() {
         <div className="row">
           <label>Plateforme<select value={platform} onChange={(e) => setPlatform(e.target.value as any)}><option value="youtube">YouTube</option><option value="tiktok">TikTok (URL uniquement)</option></select></label>
           <label>Pays<select value={country} onChange={(e) => setCountry(e.target.value)}>
-            <option value="WORLD">🌍 Monde</option>
+            <option value="WORLD">Monde</option>
             {byRegion.map(([r, list]) => <optgroup key={r} label={r.toUpperCase()}>{list.map((c) => <option key={c.code} value={c.code}>{c.name_fr} ({c.code})</option>)}</optgroup>)}
           </select></label>
           <label>Catégorie<select value={category} onChange={(e) => setCategory(e.target.value)}><option value="">Toutes</option>{cats.map((c) => <option key={c.slug} value={c.slug}>{c.name_fr}</option>)}</select></label>
           <label>Nombre<input type="number" min={5} max={50} value={limit} onChange={(e) => setLimit(+e.target.value)} /></label>
         </div>
         {platform === "youtube" && <div className="row">
-          <button className="btn" disabled={busy} onClick={runPopular}>▶ Populaires du pays</button>
+          <button className="btn" disabled={busy} onClick={runPopular}>Populaires du pays</button>
           <input placeholder="Rechercher des chaînes publiques…" value={query} onChange={(e) => setQuery(e.target.value)} style={{ flex: 1, minWidth: 180 }} />
-          <button className="btn" disabled={busy} onClick={runSearch}>🔎 Chercher</button>
+          <button className="btn" disabled={busy} onClick={runSearch}>Chercher</button>
         </div>}
         <div className="row">
           <input placeholder={platform === "youtube" ? "URL d’une vidéo ou d’une chaîne YouTube" : "URL d’une publication TikTok publique"} value={url} onChange={(e) => setUrl(e.target.value)} style={{ flex: 1, minWidth: 220 }} />
-          <button className="btn" disabled={busy} onClick={addUrl}>＋ Ajouter l’URL</button>
+          <button className="btn" disabled={busy} onClick={addUrl}>Ajouter l’URL</button>
         </div>
         <label className="chk"><input type="checkbox" checked={direct} onChange={(e) => setDirect(e.target.checked)} /> Importer directement, sans étape de validation</label>
         <hr />
@@ -244,7 +245,7 @@ export default function GlobalContentManager() {
       {tab === "candidates" && <section className="card">
         <div className="row">
           {STATUSES.map((s) => <button key={s} className={"pill" + (statusF === s ? " on" : "")} onClick={() => setStatusF(s)}>{s}</button>)}
-          {jobF && <button className="pill" onClick={() => setJobF(null)}>Dernier import ✕</button>}
+          {jobF && <button className="pill" onClick={() => setJobF(null)}>Dernier import</button>}
         </div>
         <div className="row">
           <label className="chk"><input type="checkbox" checked={allSel} onChange={() => setSel(allSel ? new Set() : new Set(cands.map((c) => c.id)))} /> Tout sélectionner ({sel.size}/{cands.length})</label>
@@ -259,7 +260,7 @@ export default function GlobalContentManager() {
               <small>{c.kind === "video" ? "Vidéo" : "Profil"} · {c.platform} · {c.payload?.country ?? "—"}{c.payload?.official_subscriber_count ? ` · ${Number(c.payload.official_subscriber_count).toLocaleString("fr-FR")} abonnés officiels` : ""}</small>
               {c.error && <small className="r">{c.error}</small>}</div>
             {c.kind === "video" && <button className="btn sm" onClick={() => setPreview(c)}>Prévisualiser</button>}
-            <a className="btn sm" href={c.url} target="_blank" rel="noopener noreferrer">Original ↗</a>
+            <a className="btn sm" href={c.url} target="_blank" rel="noopener noreferrer">Original</a>
           </div>)}
           {!cands.length && <p className="mut">Rien dans ce statut.</p>}
         </div>
@@ -270,9 +271,9 @@ export default function GlobalContentManager() {
           <img src={v.thumbnail_url || ""} alt="" onError={(e) => ((e.target as HTMLImageElement).style.visibility = "hidden")} />
           <div className="grow"><b>{v.title}</b><small>{v.creator_profiles?.public_name} · {v.platform} · {v.country_code ?? "—"} · {v.origin} · {v.status}</small></div>
           <select defaultValue="" onChange={(e) => { addToSelection(v.id, e.target.value); e.target.value = ""; }}>
-            <option value="">＋ Sélection…</option>{selections.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
+            <option value="">Sélection…</option>{selections.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
           </select>
-          <button className="btn sm" onClick={() => feature(v)}>{v.is_featured ? "★ Vedette" : "☆ Vedette"}</button>
+          <button className="btn sm" onClick={() => feature(v)}>{v.is_featured ? "Retirer la vedette" : "Mettre en vedette"}</button>
           {v.status === "active" && <button className="btn sm" onClick={() => remove(v)}>Retirer</button>}
         </div>)}
         {!videos.length && <p className="mut">Catalogue vide.</p>}
@@ -297,7 +298,7 @@ export default function GlobalContentManager() {
           {pendingLinks.map((l) => <div className="item" key={l.id}>
             <div className="grow"><b>{l.label}</b><small>{l.creator_profiles?.public_name} (@{l.creator_profiles?.handle}) · {l.kind}</small>
               <small style={{ wordBreak: "break-all" }}>{l.url}</small></div>
-            <a className="btn sm" href={l.url} target="_blank" rel="noopener noreferrer nofollow">Ouvrir ↗</a>
+            <a className="btn sm" href={l.url} target="_blank" rel="noopener noreferrer nofollow">Ouvrir</a>
             <button className="btn sm red" onClick={() => reviewLink(l, true)}>Approuver</button>
             <button className="btn sm" onClick={() => reviewLink(l, false)}>Refuser</button>
           </div>)}
@@ -357,5 +358,22 @@ function Style() {
 .gcm .logline{font-family:monospace;font-size:12px;margin-bottom:3px}
 .gcm .modal{position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;padding:14px;z-index:100}
 .gcm .modal .card{width:min(560px,100%)}
+
+.gcm{background:radial-gradient(900px 420px at 88% -8%,rgba(255,48,79,.16),transparent 60%),radial-gradient(700px 380px at -6% 6%,rgba(32,217,243,.12),transparent 60%),var(--bg);-webkit-font-smoothing:antialiased}
+.gcm .btn{min-height:44px;justify-content:center;border:1px solid rgba(255,255,255,.18);border-radius:12px;background:rgba(255,255,255,.05);padding:10px 16px;font-weight:600;letter-spacing:.02em;transition:transform .15s,box-shadow .2s,border-color .2s,background .2s}
+.gcm .btn:hover{border-color:var(--cy);background:rgba(32,217,243,.08);box-shadow:0 0 0 1px rgba(32,217,243,.3),0 6px 24px rgba(32,217,243,.16)}
+.gcm .btn:active{transform:translateY(1px) scale(.99)}
+.gcm .btn:focus-visible,.gcm .pill:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.gcm .btn.red{border-color:transparent;background:linear-gradient(135deg,#ff304f,#ff5a3c 55%,#ff2e93);box-shadow:0 6px 22px rgba(255,48,79,.35)}
+.gcm .btn.red:hover{filter:brightness(1.08);border-color:transparent;background:linear-gradient(135deg,#ff304f,#ff5a3c 55%,#ff2e93)}
+.gcm .btn.sm{min-height:36px;padding:6px 12px;font-size:13px}
+.gcm .pill{border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);transition:border-color .2s}.gcm .pill:hover{border-color:var(--cy)}
+.gcm .pill.on{background:linear-gradient(135deg,#ff304f,#ff2e93);border-color:transparent}
+.gcm .card{background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.08);border-radius:16px}
+.gcm .item{border-radius:12px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.02)}
+.gcm input,.gcm select,.gcm textarea{min-height:42px;background:rgba(11,13,19,.9);border:1px solid var(--line);border-radius:12px;padding:10px 12px;transition:border-color .2s,box-shadow .2s}
+.gcm input[type=checkbox]{min-height:0}
+.gcm input:focus,.gcm select:focus{outline:0;border-color:var(--cy);box-shadow:0 0 0 3px rgba(32,217,243,.18)}
+.gcm header{position:sticky;top:0;z-index:20;margin:-14px -14px 10px;padding:12px 14px;background:rgba(8,9,13,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.08)}
 `}</style>;
 }
