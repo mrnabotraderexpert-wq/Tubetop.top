@@ -32,6 +32,12 @@ export default function CreatorLinks() {
   useEffect(() => { load(); }, [load]);
 
   const explain = (m: string) => Object.entries(ERR).find(([k]) => m.includes(k))?.[1] ?? m;
+  async function signup() {
+    if (pwd.length < 8) return setMsg("Mot de passe : 8 caractères minimum.");
+    const { data, error } = await supabase.auth.signUp({ email, password: pwd });
+    if (error) return setMsg(error.message);
+    if (data.session) { setMsg(""); load(); } else setMsg("Compte créé. Vérifiez votre e-mail pour confirmer, puis cliquez sur Connexion.");
+  }
   async function login() { const { error } = await supabase.auth.signInWithPassword({ email, password: pwd }); if (error) setMsg(error.message); else { setMsg(""); load(); } }
   async function add() {
     if (!creator) return;
@@ -45,7 +51,7 @@ export default function CreatorLinks() {
   if (!uid) return <Shell><h2>Espace créateur</h2><div className="tt-form">
     <input type="email" placeholder="E-mail" value={email} onChange={(e) => setEmail(e.target.value)} />
     <input type="password" placeholder="Mot de passe" value={pwd} onChange={(e) => setPwd(e.target.value)} />
-    <button className="tt-btn red" onClick={login}>Connexion</button><p className="tt-msg">{msg}</p></div></Shell>;
+    <button className="tt-btn red" onClick={login}>Connexion</button><button className="tt-btn" style={{ marginTop: 8 }} onClick={signup}>Créer un compte</button><p className="tt-msg">{msg}</p></div></Shell>;
   if (!creator) return <Shell><h2>Mes liens promo</h2><p className="tt-msg">Aucun profil créateur n’est rattaché à votre compte. Créez ou revendiquez d’abord votre profil : seuls les créateurs qui ont donné leur accord peuvent ajouter des liens.</p></Shell>;
 
   return (
