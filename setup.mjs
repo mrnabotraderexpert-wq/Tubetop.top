@@ -5,6 +5,7 @@ const map = {
   "p-creator.tsx": "app/creator/page.tsx",
   "p-video.tsx": "app/video/page.tsx",
   "p-links.tsx": "app/dashboard/links/page.tsx",
+  "p-contenus.tsx": "app/dashboard/contenus/page.tsx",
   "p-admin.tsx": "app/admin/contenu/page.tsx",
   "layout.tsx": "app/layout.tsx",
   "ui.tsx": "components/ui.tsx",

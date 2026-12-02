@@ -40,7 +40,7 @@ export default function Home() {
       {ROWS.map(([k, title]) => rows[k]?.length ? <div key={k}><h2>{title}</h2><div className="tt-grid">{rows[k].map((v) => <VideoCard key={v.id} v={v} names={names} />)}</div></div> : null)}
       {popular.length > 0 && <><h2>🏆 Most Followed Creators</h2><div className="tt-cr">{popular.map((c) => <CreatorCard key={c.id} c={c} names={names} />)}</div></>}
       {fresh.length > 0 && <><h2>🌱 New Creators</h2><div className="tt-cr">{fresh.map((c) => <CreatorCard key={c.id} c={c} names={names} />)}</div></>}
-      <p style={{ marginTop: 30 }}><Link className="tt-btn red" href="/dashboard/links">Vous êtes créateur ? Revendiquez votre profil</Link></p>
+      <p style={{ marginTop: 30 }}><Link className="tt-btn red" href="/dashboard/contenus">Vous êtes créateur ? Revendiquez votre profil</Link></p>
     </Shell>
   );
 }

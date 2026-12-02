@@ -87,7 +87,7 @@ export function TubeStyle() {
 export function Shell({ children }: { children: React.ReactNode }) {
   return <div className="tt"><TubeStyle />
     <div className="tt-top"><Link href="/" className="tt-logo">TUBE<b>TOP</b></Link><span style={{ flex: 1 }} />
-      <Link className="tt-btn" href="/dashboard/links">Espace créateur</Link></div>
+      <Link className="tt-btn" href="/dashboard/contenus">Espace créateur</Link></div>
     {children}
     <p className="tt-foot">Contenus référencés depuis les interfaces officielles de YouTube et TikTok, avec leurs lecteurs officiels. Chaque contenu appartient à son créateur ; un référencement n’est pas un partenariat. Les abonnés affichés sont ceux de la plateforme d’origine.</p>
   </div>;

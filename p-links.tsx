@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import Link from "next/link";
 import { Shell } from "@/components/ui";
 
 type L = { id: string; label: string; url: string; kind: string; status: "pending" | "approved" | "rejected"; rejection_reason: string | null };
@@ -52,11 +53,12 @@ export default function CreatorLinks() {
     <input type="email" placeholder="E-mail" value={email} onChange={(e) => setEmail(e.target.value)} />
     <input type="password" placeholder="Mot de passe" value={pwd} onChange={(e) => setPwd(e.target.value)} />
     <button className="tt-btn red" onClick={login}>Connexion</button><button className="tt-btn" style={{ marginTop: 8 }} onClick={signup}>Créer un compte</button><p className="tt-msg">{msg}</p></div></Shell>;
-  if (!creator) return <Shell><h2>Mes liens promo</h2><p className="tt-msg">Aucun profil créateur n’est rattaché à votre compte. Créez ou revendiquez d’abord votre profil : seuls les créateurs qui ont donné leur accord peuvent ajouter des liens.</p></Shell>;
+  if (!creator) return <Shell><h2>Mes liens promo</h2><p className="tt-msg">Aucun profil créateur n’est rattaché à votre compte. Créez d’abord votre profil créateur.</p><p><Link className="tt-btn red" href="/dashboard/contenus">Créer mon profil</Link></p></Shell>;
 
   return (
     <Shell>
       <h2>Mes liens promo — {creator.public_name}</h2>
+      <p><Link className="tt-btn" href="/dashboard/contenus">← Mes contenus</Link></p>
       <div className="tt-box"><div className="tt-form">
         <input placeholder="Texte du bouton (ex. Ma boutique)" maxLength={40} value={label} onChange={(e) => setLabel(e.target.value)} />
         <input placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} />
