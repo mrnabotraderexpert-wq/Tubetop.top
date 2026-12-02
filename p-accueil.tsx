@@ -16,18 +16,30 @@ const ROWS: [string, string, string][] = [
 
 
 type Crown = { crown: "king" | "queen"; creator_id: string; handle: string; public_name: string; avatar_url: string | null; country_code: string | null; views: number; likes: number; shares: number; score: number };
+const CROWN_CSS = `
+.crown-card{display:flex;gap:14px;align-items:center;margin:0 0 12px;padding:14px 16px;border-radius:18px;border:1px solid #f5c542;background:linear-gradient(135deg,rgba(245,197,66,.18),rgba(255,45,85,.10) 70%);box-shadow:0 0 24px rgba(245,197,66,.22);text-decoration:none;color:inherit;position:relative;overflow:hidden}
+.crown-card:after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.14),transparent);transform:skewX(-20deg);animation:crownShine 4.5s ease-in-out infinite}
+.crown-wrap{position:relative;padding-top:24px;flex:none}
+.crown-ico{position:absolute;top:0;left:50%;font-size:30px;line-height:1;transform:translateX(-50%);filter:drop-shadow(0 0 8px rgba(245,197,66,.85));animation:crownFloat 2.4s ease-in-out infinite}
+.crown-ring{display:inline-block;border-radius:50%;box-shadow:0 0 0 3px #f5c542,0 0 18px rgba(245,197,66,.65)}
+.crown-tag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.08em;padding:3px 9px;border-radius:999px;color:#2a1d00;background:linear-gradient(90deg,#ffe28a,#f5c542 60%,#e0a81c)}
+@keyframes crownFloat{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-4px)}}
+@keyframes crownShine{0%,60%{left:-60%}100%{left:130%}}
+@media (prefers-reduced-motion:reduce){.crown-ico,.crown-card:after{animation:none}}
+`;
 function CrownCard({ r, names }: { r: Crown; names: Record<string, string> }) {
   const king = r.crown === "king";
   return (
-    <Link className="tt-box" href={`/creator?h=${encodeURIComponent(r.handle)}`} style={{ display: "flex", gap: 14, alignItems: "center", border: "1px solid #f5c542" }}>
-      <div style={{ position: "relative", paddingTop: 22 }}>
-        <span style={{ position: "absolute", top: 0, left: "50%", transform: "translateX(-50%)", fontSize: 28, lineHeight: 1 }}>👑</span>
-        <Avatar c={{ avatar_url: r.avatar_url, public_name: r.public_name } as any} size={60} />
+    <Link className="crown-card" href={`/creator?h=${encodeURIComponent(r.handle)}`}>
+      <div className="crown-wrap">
+        <span className="crown-ico">👑</span>
+        <span className="crown-ring"><Avatar c={{ avatar_url: r.avatar_url, public_name: r.public_name } as any} size={62} /></span>
       </div>
-      <div style={{ minWidth: 0 }}>
-        <small style={{ color: "#f5c542", fontWeight: 700 }}>{king ? "ROI" : "REINE"} DE LA SEMAINE{r.country_code ? ` · ${names[r.country_code] ?? r.country_code}` : " · MONDE"}</small>
-        <div><b>{r.public_name}</b></div>
-        <small style={{ color: "var(--mut)" }}>{fmt(r.views)} vues · {fmt(r.likes)} j’aime · {fmt(r.shares)} partages</small>
+      <div style={{ minWidth: 0, position: "relative" }}>
+        <span className="crown-tag">{king ? "ROI" : "REINE"} DE LA SEMAINE</span>
+        <div style={{ fontSize: 18, fontWeight: 800, margin: "6px 0 2px" }}>{r.public_name}</div>
+        <small style={{ color: "var(--mut)" }}>{r.country_code ? `📍 ${names[r.country_code] ?? r.country_code}` : "🌐 Monde"} · 🏆 {fmt(r.score)} pts</small><br />
+        <small style={{ color: "var(--mut)" }}>▶ {fmt(r.views)} · ❤ {fmt(r.likes)} · ↗ {fmt(r.shares)}</small>
       </div>
     </Link>
   );
@@ -83,13 +95,16 @@ export default function Home() {
       {!loaded && <p className="tt-msg">Chargement du catalogue…</p>}
       {empty && <p className="tt-msg">Le catalogue est en cours de constitution. Revenez très vite !</p>}
       {ROWS.map(([k, title]) => rows[k]?.length ? <div key={k}><h2>{title}</h2><div className="tt-grid">{rows[k].map((v) => <VideoCard key={v.id} v={v} names={names} />)}</div></div> : null)}
-      {(crownsWorld.length > 0 || crownsCountry.length > 0) && <>
+      {<>
+        <style>{CROWN_CSS}</style>
         <h2>👑 Roi et Reine de la semaine</h2>
         <select value={cSel} onChange={(e) => setCSel(e.target.value)} style={{ marginBottom: 10, padding: "8px 12px", borderRadius: 10, background: "var(--card)", color: "#fff", border: "1px solid var(--line)" }}>
           <option value="">🌐 Monde</option>{countryOpts.map((cc) => <option key={cc} value={cc}>{names[cc] ?? cc}</option>)}
         </select>
         {cSel && pools.filter((p) => p.country_code === cSel).map((p) => <p key={p.country_code} style={{ margin: "0 0 8px" }}>💰 Cagnotte des gagnants : <b>{Number(p.prize_pool).toLocaleString("fr-FR")} {p.currency === "XOF" ? "FCFA" : "USDT"}</b> · {p.participants} participant(s)</p>)}
         <div className="tt-cr">{shown.map((r) => <CrownCard key={r.crown + r.creator_id} r={r} names={names} />)}</div>
+        {shown.length === 0 && <div className="tt-box"><p style={{ margin: 0 }}>👑 Le trône est libre cette semaine ! Aucun Roi ni Reine pour le moment{cSel ? " dans ce pays" : ""}. Participez depuis l’Espace créateur : le créateur le plus actif remporte la couronne.</p>
+          <p style={{ margin: "10px 0 0" }}><Link className="tt-btn red" href="/dashboard/contenus">Participer</Link></p></div>}
         <small style={{ color: "var(--mut)" }}>Classement automatique de la semaine (lundi à dimanche) parmi les participants : vues, j’aime et partages faits sur TUBETOP.</small>
       </>}
       {african.length > 0 && <><h2>🌍 Créateurs africains</h2><div className="tt-cr">{african.map((c) => <CreatorCard key={c.id} c={c} names={names} />)}</div></>}
