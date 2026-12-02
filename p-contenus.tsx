@@ -4,15 +4,29 @@ import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { Shell } from "@/components/ui";
 
-type Cr = { id: string; handle: string; public_name: string; country_code: string | null };
+type Cr = { id: string; handle: string; public_name: string; country_code: string | null; crown_category: string | null };
 type V = { id: string; title: string; platform: "youtube" | "tiktok"; url: string; status: string; thumbnail_url: string | null };
 type Parsed = { platform: "youtube" | "tiktok"; external_id: string; url: string; is_short: boolean; thumbnail_url: string | null } | null;
 
+async function validTron(a: string) {
+  if (!/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(a)) return false;
+  const AL = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+  let n = BigInt(0); for (const ch of a) n = n * BigInt(58) + BigInt(AL.indexOf(ch));
+  const hex = n.toString(16).padStart(50, "0"); const b = new Uint8Array(25);
+  for (let i = 0; i < 25; i++) b[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  const h = await crypto.subtle.digest("SHA-256", await crypto.subtle.digest("SHA-256", b.slice(0, 21)));
+  return b[0] === 0x41 && new Uint8Array(h).slice(0, 4).every((x, i) => x === b[21 + i]);
+}
 const RESERVED = ["admin", "api", "creator", "video", "youtube", "tiktok", "trending", "login", "signup", "settings", "dashboard", "search", "category", "country", "promote", "legal", "support"];
 const ERR: Record<string, string> = {
   active_video_limit_reached: "Vous avez atteint le nombre maximum de vidéos actives. Masquez ou supprimez-en une pour en ajouter une autre.",
   duplicate: "Ce contenu est déjà présent dans le catalogue.",
   creator_profiles_handle: "Ce nom d’utilisateur est déjà pris.",
+  choose_king_or_queen: "Choisissez d’abord Roi ou Reine ci-dessus.",
+  country_required: "Renseignez d’abord le pays de votre profil.",
+  reference_too_short: "Référence trop courte : collez la référence complète de votre paiement.",
+  bad_address: "Adresse de réception invalide : vérifiez-la.",
+  already_approved: "Votre participation de cette semaine est déjà validée.",
 };
 const explain = (m: string) => Object.entries(ERR).find(([k]) => m.includes(k))?.[1] ?? (m.includes("duplicate key") ? (m.includes("handle") ? ERR.creator_profiles_handle : ERR.duplicate) : m);
 
@@ -42,17 +56,22 @@ export default function MesContenus() {
   const [uid, setUid] = useState<string | null | undefined>(undefined);
   const [cr, setCr] = useState<Cr | null | undefined>(undefined);
   const [vids, setVids] = useState<V[]>([]); const [countries, setCountries] = useState<{ code: string; name_fr: string }[]>([]);
-  const [handle, setHandle] = useState(""); const [name, setName] = useState(""); const [bio, setBio] = useState(""); const [cc, setCc] = useState("");
+  const [crown, setCrown] = useState(""); const [handle, setHandle] = useState(""); const [name, setName] = useState(""); const [bio, setBio] = useState(""); const [cc, setCc] = useState("");
   const [link, setLink] = useState(""); const [title, setTitle] = useState("");
+  const [pay, setPay] = useState<any>(null); const [addr, setAddr] = useState(""); const [gains, setGains] = useState<any[]>([]); const [ref, setRef] = useState("");
   const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     const { data: s } = await supabase.auth.getSession();
     const id = s.session?.user.id ?? null; setUid(id); if (!id) return;
-    const { data: c } = await supabase.from("creator_profiles").select("id,handle,public_name,country_code").eq("user_id", id).maybeSingle();
+    const { data: c } = await supabase.from("creator_profiles").select("id,handle,public_name,country_code,crown_category").eq("user_id", id).maybeSingle();
     setCr(c as Cr | null); if (!c) return;
     const { data: v } = await supabase.from("videos").select("id,title,platform,url,status,thumbnail_url").eq("creator_id", c.id).order("created_at", { ascending: false });
     setVids((v ?? []) as V[]);
+    const { data: g } = await supabase.from("crown_payouts").select("week_start,crown,amount,currency,status").order("week_start", { ascending: false });
+    setGains(g ?? []);
+    const { data: p } = await supabase.rpc("tubetop_crown_payment_info");
+    setPay(Array.isArray(p) ? p[0] ?? null : p ?? null);
   }, []);
   useEffect(() => { load(); supabase.from("countries").select("code,name_fr").order("name_fr").then(({ data }) => setCountries((data ?? []) as any)); }, [load]);
 
@@ -71,7 +90,7 @@ export default function MesContenus() {
     if (RESERVED.includes(h)) return setMsg("Ce nom d’utilisateur est réservé.");
     if (name.trim().length < 2 || name.trim().length > 80) return setMsg("Nom public : 2 à 80 caractères.");
     setBusy(true);
-    const { error } = await supabase.from("creator_profiles").insert({ user_id: uid, handle: h, public_name: name.trim(), bio: bio.trim() || null, country_code: cc || null });
+    const { error } = await supabase.from("creator_profiles").insert({ user_id: uid, handle: h, public_name: name.trim(), bio: bio.trim() || null, country_code: cc || null, crown_category: crown || null });
     setBusy(false);
     if (error) return setMsg(explain(error.message));
     setMsg("Profil créé."); load();
@@ -100,6 +119,20 @@ export default function MesContenus() {
     if (error) return setMsg(explain(error.message));
     setLink(""); setTitle(""); setMsg("Vidéo ajoutée au catalogue."); load();
   }
+  async function setCrownCat(v: string) {
+    if (!cr) return;
+    const { error } = await supabase.from("creator_profiles").update({ crown_category: v || null }).eq("id", cr.id);
+    if (error) setMsg(explain(error.message)); else load();
+  }
+  async function requestEntry() {
+    setBusy(true); setMsg("");
+    const a = addr.trim();
+    if (pay?.currency !== "XOF" && !(await validTron(a))) { setBusy(false); return setMsg("Adresse USDT TRC20 invalide (elle commence par T, 34 caractères). Copiez-la depuis votre portefeuille."); }
+    const { error } = await supabase.rpc("tubetop_request_crown_entry", { p_reference: ref, p_address: a });
+    setBusy(false);
+    if (error) return setMsg(explain(error.message));
+    setRef(""); setMsg("Référence envoyée. Votre participation sera validée après vérification du paiement."); load();
+  }
   async function toggle(v: V) {
     const { error } = await supabase.from("videos").update({ status: v.status === "active" ? "hidden" : "active" }).eq("id", v.id);
     if (error) setMsg(explain(error.message)); else load();
@@ -127,6 +160,7 @@ export default function MesContenus() {
         <input placeholder="Nom d’utilisateur (ex. mon-nom)" maxLength={30} value={handle} onChange={(e) => setHandle(e.target.value)} />
         <input placeholder="Nom public" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
         <select value={cc} onChange={(e) => setCc(e.target.value)}><option value="">Pays (facultatif)</option>{countries.map((c) => <option key={c.code} value={c.code}>{c.name_fr}</option>)}</select>
+        <select value={crown} onChange={(e) => setCrown(e.target.value)}><option value="">Concours Roi / Reine de la semaine : ne pas participer</option><option value="king">Je participe comme Roi 👑</option><option value="queen">Je participe comme Reine 👑</option></select>
         <textarea placeholder="Présentation (facultatif, 1000 caractères max)" maxLength={1000} rows={3} value={bio} onChange={(e) => setBio(e.target.value)} />
         <button className="tt-btn red" disabled={busy} onClick={createProfile}>Créer mon profil</button>
         <p className="tt-msg" style={{ margin: 0 }}>{msg}</p></div></div>
@@ -136,6 +170,32 @@ export default function MesContenus() {
     <Shell><h2>Mes contenus — {cr.public_name}</h2>
       <p><Link className="tt-btn" href={`/creator?h=${encodeURIComponent(cr.handle)}`}>Voir mon profil public</Link>{" "}
         <Link className="tt-btn" href="/dashboard/links">Mes liens promo</Link></p>
+      <div className="tt-box"><div className="tt-form">
+        <b>Roi / Reine de la semaine 👑</b>
+        <select value={cr.crown_category ?? ""} onChange={(e) => setCrownCat(e.target.value)}>
+          <option value="">Ne pas participer</option><option value="king">Participer comme Roi</option><option value="queen">Participer comme Reine</option></select>
+        <small style={{ color: "var(--mut)" }}>Le créateur le plus actif de la semaine (vues, j’aime, partages) dans chaque catégorie et chaque pays reçoit la couronne automatiquement.</small>
+      </div></div>
+      {gains.length > 0 && <div className="tt-box"><b>Mes gains 👑</b>{gains.map((g, i) => <div key={i} style={{ fontSize: 13 }}>Semaine du {g.week_start} · {g.crown === "king" ? "Roi" : "Reine"} · {g.amount} {g.currency} · {g.status === "paid" ? "payé ✅" : "à payer"}</div>)}</div>}
+      {cr.crown_category && pay && <div className="tt-box"><div className="tt-form">
+        <b>Participation de la semaine 👑</b>
+        {pay.entry_status === "approved"
+          ? <span className="tt-st approved">Participation validée pour cette semaine</span>
+          : <>
+            <p style={{ margin: 0 }}>Montant : <b>{pay.currency === "XOF" ? "1 000 FCFA (Mobile Money)" : "2 USDT (réseau TRC20)"}</b></p>
+            {pay.instructions
+              ? <p style={{ margin: 0, wordBreak: "break-all" }}>{pay.currency === "XOF" ? "Payer au : " : "Adresse USDT TRC20 : "}<b>{pay.instructions}</b></p>
+              : <p className="tt-msg" style={{ margin: 0 }}>Le paiement pour votre pays n’est pas encore ouvert. Revenez bientôt.</p>}
+            {pay.currency !== "XOF" && <small style={{ color: "var(--mut)" }}>Envoyez uniquement des USDT sur le réseau TRC20 (Tron). Un autre réseau ou une autre monnaie sera perdu.</small>}
+            {pay.entry_status === "pending" && <span className="tt-st pending">En attente de vérification</span>}
+            {pay.entry_status === "rejected" && <span className="tt-st rejected">Refusée{pay.rejection_reason ? ` : ${pay.rejection_reason}` : ""}</span>}
+            {pay.instructions && <>
+              <input placeholder={pay.currency === "XOF" ? "Votre numéro Mobile Money pour recevoir vos gains" : "Votre adresse USDT TRC20 pour recevoir vos gains"} value={addr} onChange={(e) => setAddr(e.target.value)} />
+              <input placeholder={pay.currency === "XOF" ? "Référence de la transaction Mobile Money" : "Hash de la transaction (TXID)"} value={ref} onChange={(e) => setRef(e.target.value)} />
+              <button className="tt-btn red" disabled={busy} onClick={requestEntry}>J’ai payé</button></>}
+          </>}
+        <small style={{ color: "var(--mut)" }}>La participation vaut pour la semaine en cours (lundi à dimanche) et se renouvelle chaque semaine. 70 % des participations de votre pays sont reversés aux gagnants (Roi et Reine), 30 % à la plateforme. Les gains sont payés manuellement à l’adresse indiquée.</small>
+      </div></div>}
       <div className="tt-box"><div className="tt-form">
         <b>Ajouter une vidéo</b>
         <input placeholder="Lien YouTube ou TikTok (https://…)" value={link} onChange={(e) => setLink(e.target.value)} />

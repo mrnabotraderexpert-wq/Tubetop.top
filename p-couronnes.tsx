@@ -1,0 +1,96 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
+import { Shell } from "@/components/ui";
+
+type E = { id: string; creator_id: string; week_start: string; method: string; amount: number; currency: string; reference: string; status: string; rejection_reason: string | null; created_at: string };
+
+export default function AdminCouronnes() {
+  const [email, setEmail] = useState(""); const [pwd, setPwd] = useState("");
+  const [ok, setOk] = useState<boolean | undefined>(undefined);
+  const [rows, setRows] = useState<E[]>([]); const [names, setNames] = useState<Record<string, string>>({});
+  const [pays, setPays] = useState<any[]>([]); const [mm, setMm] = useState(""); const [msg, setMsg] = useState("");
+
+  const load = useCallback(async () => {
+    const { data: s } = await supabase.auth.getSession();
+    if (!s.session) { setOk(false); return; }
+    const { data: adm } = await supabase.rpc("tubetop_is_admin");
+    if (!adm) { setOk(false); return; }
+    setOk(true);
+    const { data } = await supabase.from("crown_entries").select("*").order("created_at", { ascending: false }).limit(100);
+    const list = (data ?? []) as E[]; setRows(list);
+    const ids = [...new Set(list.map((r) => r.creator_id))];
+    if (ids.length) {
+      const { data: c } = await supabase.from("creator_profiles").select("id,public_name,handle,country_code").in("id", ids);
+      setNames(Object.fromEntries((c ?? []).map((x: any) => [x.id, `${x.public_name} (@${x.handle}${x.country_code ? ", " + x.country_code : ""})`])));
+    }
+    const { data: po } = await supabase.from("crown_payouts").select("*").order("created_at", { ascending: false }).limit(100);
+    setPays(po ?? []);
+    const { data: st } = await supabase.from("admin_settings").select("value").eq("key", "crown.mobile_money_info").maybeSingle();
+    setMm(typeof st?.value === "string" ? st.value : "");
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  async function login() { const { error } = await supabase.auth.signInWithPassword({ email, password: pwd }); if (error) setMsg(error.message); else { setMsg(""); load(); } }
+  async function review(id: string, approve: boolean) {
+    let reason: string | null = null;
+    if (!approve) { reason = prompt("Motif du refus (visible par le créateur) :") ?? ""; if (!reason) return; }
+    const { error } = await supabase.rpc("tubetop_review_crown_entry", { p_id: id, p_approve: approve, p_reason: reason });
+    if (error) setMsg(error.message); else { setMsg(approve ? "Participation validée." : "Participation refusée."); load(); }
+  }
+  async function compute() {
+    const { data, error } = await supabase.rpc("tubetop_compute_crown_payouts", { p_week: null });
+    setMsg(error ? error.message : `${data} gain(s) calculé(s) pour la semaine passée.`); load();
+  }
+  async function paid(id: string) {
+    const r = prompt("Référence du transfert effectué :"); if (!r) return;
+    const { error } = await supabase.rpc("tubetop_mark_payout_paid", { p_id: id, p_reference: r });
+    setMsg(error ? error.message : "Marqué payé."); load();
+  }
+  async function saveMm() {
+    const { error } = await supabase.from("admin_settings").update({ value: mm.trim() }).eq("key", "crown.mobile_money_info");
+    setMsg(error ? error.message : "Infos Mobile Money enregistrées.");
+  }
+
+  if (ok === undefined) return <Shell><p className="tt-msg">Chargement…</p></Shell>;
+  if (!ok) return (
+    <Shell><h2>Admin — Couronnes</h2>
+      <div className="tt-box"><div className="tt-form">
+        <input type="email" placeholder="E-mail" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <input type="password" placeholder="Mot de passe" value={pwd} onChange={(e) => setPwd(e.target.value)} />
+        <button className="tt-btn red" onClick={login}>Connexion</button>
+        <p className="tt-msg" style={{ margin: 0 }}>{msg || "Réservé aux administrateurs."}</p></div></div></Shell>
+  );
+  return (
+    <Shell><h2>Admin — Participations Roi / Reine</h2>
+      <div className="tt-box"><div className="tt-form">
+        <b>Paiement Mobile Money (Mali, 1000 FCFA)</b>
+        <input placeholder="Ex. Orange Money 76 00 00 00 — Nom du titulaire" value={mm} onChange={(e) => setMm(e.target.value)} />
+        <button className="tt-btn" onClick={saveMm}>Enregistrer</button>
+        <small style={{ color: "var(--mut)" }}>Tant que ce champ est vide, les créateurs maliens ne peuvent pas payer.</small>
+      </div></div>
+      <div className="tt-box"><div className="tt-form">
+        <b>Gains de la semaine passée (70 % aux gagnants, 30 % plateforme)</b>
+        <button className="tt-btn red" onClick={compute}>Calculer les gains</button>
+        <small style={{ color: "var(--mut)" }}>Sans risque de doublon : relancer ne recrée pas les gains déjà calculés.</small></div></div>
+      {pays.map((p) => <div className="tt-box" key={p.id} style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+        <div style={{ flex: 1, minWidth: 200 }}><b>{p.crown === "king" ? "Roi" : "Reine"} · {p.country_code} · {p.amount} {p.currency}</b>
+          <div style={{ color: "var(--mut)", fontSize: 12, wordBreak: "break-all" }}>Semaine du {p.week_start} · À payer à : {p.payout_address}</div>
+          {p.paid_reference && <div style={{ fontSize: 12 }}>Réf. paiement : {p.paid_reference}</div>}</div>
+        <span className={"tt-st " + (p.status === "paid" ? "approved" : "pending")}>{p.status === "paid" ? "Payé" : "À payer"}</span>
+        {p.status !== "paid" && <button className="tt-btn red" onClick={() => paid(p.id)}>Marquer payé</button>}
+      </div>)}
+      <p className="tt-msg">{msg}</p>
+      {rows.map((r) => <div className="tt-box" key={r.id} style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+        <div style={{ flex: 1, minWidth: 200 }}><b>{names[r.creator_id] ?? r.creator_id}</b>
+          <div style={{ color: "var(--mut)", fontSize: 12, wordBreak: "break-all" }}>Semaine du {r.week_start} · {r.amount} {r.currency} · {r.method === "usdt_trc20" ? "USDT TRC20" : "Mobile Money"}</div>
+          <div style={{ fontSize: 12, wordBreak: "break-all" }}>Réf. : {r.reference}</div>
+          {r.rejection_reason && <div style={{ color: "var(--red)", fontSize: 12 }}>Motif : {r.rejection_reason}</div>}</div>
+        <span className={"tt-st " + (r.status === "approved" ? "approved" : r.status === "rejected" ? "rejected" : "pending")}>{r.status === "approved" ? "Validée" : r.status === "rejected" ? "Refusée" : "À vérifier"}</span>
+        {r.status !== "approved" && <button className="tt-btn red" onClick={() => review(r.id, true)}>Valider</button>}
+        {r.status !== "rejected" && <button className="tt-btn" onClick={() => review(r.id, false)}>Refuser</button>}
+      </div>)}
+      {!rows.length && <p className="tt-msg">Aucune participation pour le moment.</p>}
+    </Shell>
+  );
+}
