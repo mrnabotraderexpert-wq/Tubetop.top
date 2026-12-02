@@ -1,13 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { getVideo, embedUrl, getCountryNames, track, type Video } from "@/lib/catalog";
 import { Shell, Avatar, LISTING_LABEL, fmt } from "@/components/ui";
 import PromoLinks from "@/components/PromoLinks";
 
-export default function VideoPage() {
-  const { id } = useParams<{ id: string }>();
+function VideoInner() {
+  const id = useSearchParams().get("id") ?? "";
   const [v, setV] = useState<Video | null | undefined>(undefined);
   const [names, setNames] = useState<Record<string, string>>({}); const [play, setPlay] = useState(false);
   useEffect(() => { getVideo(id).then((x) => { setV(x); if (x) track("impression", x.creator_id, x.id); }); getCountryNames().then(setNames); }, [id]);
@@ -31,7 +32,7 @@ export default function VideoPage() {
           <div style={{ flex: 1 }}><b>{c?.public_name}</b>
             <div style={{ color: "var(--mut)", fontSize: 12 }}>{v.country_code ? names[v.country_code] ?? v.country_code : "Monde"} · Source : {yt ? "YouTube" : "TikTok"}{c ? ` · ${LISTING_LABEL[c.listing_status]}` : ""}
               {c?.official_subscriber_count != null && ` · ${fmt(c.official_subscriber_count)} abonnés ${yt ? "YouTube" : "TikTok"} (officiel)`}</div></div>
-          {c && <Link className="tt-btn" href={`/creator/${c.handle}`}>Profil</Link>}
+          {c && <Link className="tt-btn" href={`/creator?h=${encodeURIComponent(c.handle)}`}>Profil</Link>}
           <a className="tt-btn" href={v.url} target="_blank" rel="noopener noreferrer" onClick={() => track(yt ? "outbound_youtube" : "outbound_tiktok", v.creator_id, v.id)}>Ouvrir l’original ↗</a>
         </div>
         {c && <PromoLinks creatorId={c.id} />}
@@ -40,3 +41,5 @@ export default function VideoPage() {
     </Shell>
   );
 }
+
+export default function VideoPage() { return <Suspense fallback={null}><VideoInner /></Suspense>; }

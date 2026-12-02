@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { getCreator, creatorVideos, getCountryNames, type Creator, type Video } from "@/lib/catalog";
 import { Shell, Avatar, VideoCard, LISTING_LABEL, fmt } from "@/components/ui";
 import PromoLinks from "@/components/PromoLinks";
 
-export default function CreatorPage() {
-  const { handle } = useParams<{ handle: string }>();
+function CreatorInner() {
+  const handle = useSearchParams().get("h") ?? "";
   const [c, setC] = useState<Creator | null | undefined>(undefined); const [vids, setVids] = useState<Video[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
   useEffect(() => { (async () => {
@@ -35,3 +36,5 @@ export default function CreatorPage() {
     </Shell>
   );
 }
+
+export default function CreatorPage() { return <Suspense fallback={null}><CreatorInner /></Suspense>; }

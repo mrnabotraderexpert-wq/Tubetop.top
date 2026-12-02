@@ -2,8 +2,8 @@
 import fs from "node:fs"; import path from "node:path";
 const map = {
   "p-accueil.tsx": "app/page.tsx",
-  "p-creator.tsx": "app/creator/[handle]/page.tsx",
-  "p-video.tsx": "app/video/[id]/page.tsx",
+  "p-creator.tsx": "app/creator/page.tsx",
+  "p-video.tsx": "app/video/page.tsx",
   "p-links.tsx": "app/dashboard/links/page.tsx",
   "p-admin.tsx": "app/admin/contenu/page.tsx",
   "layout.tsx": "app/layout.tsx",
@@ -18,3 +18,6 @@ for (const [src, dest] of Object.entries(map)) {
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   fs.renameSync(src, dest); console.log(src, "->", dest);
 }
+// supprime les anciennes routes dynamiques (incompatibles avec GitHub Pages)
+fs.rmSync("app/creator/[handle]", { recursive: true, force: true });
+fs.rmSync("app/video/[id]", { recursive: true, force: true });
