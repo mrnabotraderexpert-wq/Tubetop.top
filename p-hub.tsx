@@ -30,7 +30,7 @@ export default function AdminHub() {
       count("crown_payouts", (q) => q.eq("status", "to_pay")), count("crown_sponsors"), count("import_candidates", (q) => q.eq("status", "pending")),
     ]);
     setSt([["Créateurs", cr], ["Vidéos", vd], ["Vidéos actives", va], ["Participations à vérifier", ep], ["Participations validées", ea], ["Gains à payer", pp], ["Sponsors", sp], ["Contenus à valider", ic]]);
-    const c = await supabase.from("creator_profiles").select("public_name,handle,country_code,created_at").order("created_at", { ascending: false }).limit(8);
+    const c = await supabase.from("creator_profiles").select("public_name,handle,created_at").order("created_at", { ascending: false }).limit(8);
     setCreators(c.data ?? []);
     const v = await supabase.from("videos").select("title,platform,status,created_at").order("created_at", { ascending: false }).limit(8);
     setVideos(v.data ?? []);
@@ -40,7 +40,7 @@ export default function AdminHub() {
     const nm: Record<string, string> = {};
     if (ids.length) { const { data: n } = await supabase.from("creator_profiles").select("id,public_name").in("id", ids); (n ?? []).forEach((x: any) => (nm[x.id] = x.public_name)); }
     setEntries(list.map((r) => ({ ...r, name: nm[r.creator_id] ?? "" })));
-    const p = await supabase.from("crown_payouts").select("week_start,crown,amount,currency,status,country_code").order("created_at", { ascending: false }).limit(8);
+    const p = await supabase.from("crown_payouts").select("week_start,crown,amount,currency,status").order("created_at", { ascending: false }).limit(8);
     setPayouts(p.data ?? []);
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -68,8 +68,8 @@ export default function AdminHub() {
       <div className="tt-box"><b>Dernières participations</b>{entries.length === 0 && <p className="tt-msg" style={{ margin: 0 }}>Aucune participation.</p>}
         {entries.map((r) => <div style={line} key={r.id}><span>{r.name || "Créateur"} · semaine du {r.week_start}</span><span className={"tt-st " + (r.status === "approved" ? "approved" : r.status === "rejected" ? "rejected" : "pending")}>{r.status === "approved" ? "Validée" : r.status === "rejected" ? "Refusée" : "À vérifier"}</span></div>)}</div>
       <div className="tt-box"><b>Gains récents</b>{payouts.length === 0 && <p className="tt-msg" style={{ margin: 0 }}>Aucun gain calculé.</p>}
-        {payouts.map((r, i) => <div style={line} key={i}><span>{r.crown === "king" ? "Roi" : "Reine"} · {r.country_code} · semaine du {r.week_start}</span><span>{r.amount} {r.currency} · {r.status === "paid" ? "payé" : "à payer"}</span></div>)}</div>
-      <div className="tt-box"><b>Derniers créateurs</b>{creators.map((r, i) => <div style={line} key={i}><span>{r.public_name} (@{r.handle})</span><span style={{ color: "var(--mut)" }}>{r.country_code ?? ""} · {fmtDate(r.created_at)}</span></div>)}</div>
+        {payouts.map((r, i) => <div style={line} key={i}><span>{r.crown === "king" ? "Roi" : "Reine"} · semaine du {r.week_start}</span><span>{r.amount} {r.currency} · {r.status === "paid" ? "payé" : "à payer"}</span></div>)}</div>
+      <div className="tt-box"><b>Derniers créateurs</b>{creators.map((r, i) => <div style={line} key={i}><span>{r.public_name} (@{r.handle})</span><span style={{ color: "var(--mut)" }}>{fmtDate(r.created_at)}</span></div>)}</div>
       <div className="tt-box"><b>Dernières vidéos</b>{videos.map((r, i) => <div style={line} key={i}><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.title}</span><span style={{ color: "var(--mut)" }}>{r.platform} · {r.status}</span></div>)}</div>
     </Shell>
   );

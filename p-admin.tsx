@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 
@@ -9,7 +9,7 @@ const SECTIONS: [string, string][] = [
   ["african_creators", "African Creators"], ["new_creators", "New Creators"], ["most_followed", "Most Followed Creators"],
   ["editors_choice", "Editor’s Choice"], ["recently_added", "Recently Added"],
 ];
-const REGIONS = ["africa", "europe", "asia", "america", "oceania"];
+const COUNTRY = "ML"; // application réservée aux créateurs maliens
 const STATUSES = ["pending", "duplicate", "error", "imported", "rejected"];
 
 export default function GlobalContentManager() {
@@ -17,11 +17,11 @@ export default function GlobalContentManager() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [email, setEmail] = useState(""); const [pwd, setPwd] = useState("");
   const [tab, setTab] = useState<"import" | "candidates" | "catalog" | "selections" | "links" | "logs">("import");
-  const [countries, setCountries] = useState<Row[]>([]); const [cats, setCats] = useState<Row[]>([]);
+  const [cats, setCats] = useState<Row[]>([]);
   const [platform, setPlatform] = useState<"youtube" | "tiktok">("youtube");
-  const [country, setCountry] = useState("WORLD"); const [category, setCategory] = useState("");
+  const [category, setCategory] = useState("");
   const [query, setQuery] = useState(""); const [url, setUrl] = useState(""); const [limit, setLimit] = useState(25);
-  const [bulkRegion, setBulkRegion] = useState(""); const [direct, setDirect] = useState(false);
+  const [direct, setDirect] = useState(false);
   const [busy, setBusy] = useState(false); const [log, setLog] = useState<string[]>([]);
   const [cands, setCands] = useState<Row[]>([]); const [statusF, setStatusF] = useState("pending");
   const [jobF, setJobF] = useState<string | null>(null); const [sel, setSel] = useState<Set<string>>(new Set());
@@ -31,7 +31,7 @@ export default function GlobalContentManager() {
   const [syncOn, setSyncOn] = useState(true);
   const [pendingLinks, setPendingLinks] = useState<Row[]>([]);
   const [nsSection, setNsSection] = useState(SECTIONS[0][0]); const [nsTitle, setNsTitle] = useState("");
-  const [nsCountry, setNsCountry] = useState(""); const [nsStart, setNsStart] = useState(""); const [nsEnd, setNsEnd] = useState("");
+  const [nsStart, setNsStart] = useState(""); const [nsEnd, setNsEnd] = useState("");
 
   const say = (m: string) => setLog((l) => [`${new Date().toLocaleTimeString()}  ${m}`, ...l].slice(0, 40));
 
@@ -46,12 +46,11 @@ export default function GlobalContentManager() {
   useEffect(() => {
     if (!isAdmin) return;
     (async () => {
-      const [c, k, st] = await Promise.all([
-        supabase.from("countries").select("code,name_fr,region,import_enabled,is_active").eq("is_active", true).order("name_fr"),
+      const [k, st] = await Promise.all([
         supabase.from("categories").select("slug,name_fr").eq("is_active", true).order("sort_order"),
         supabase.from("admin_settings").select("value").eq("key", "import.sync_enabled").maybeSingle(),
       ]);
-      setCountries(c.data ?? []); setCats(k.data ?? []); setSyncOn(st.data?.value !== false);
+      setCats(k.data ?? []); setSyncOn(st.data?.value !== false);
     })();
   }, [isAdmin]);
 
@@ -88,25 +87,11 @@ export default function GlobalContentManager() {
     if (report(r, label) && r.job_id) { setJobF(r.job_id); setStatusF("pending"); setTab("candidates"); loadCands(r.job_id, "pending"); }
     setBusy(false);
   }
-  const runPopular = () => run(`Populaires ${country}${category ? " / " + category : ""}`, { action: "popular", country, category: category || undefined, limit, auto_import: direct });
+  const runPopular = () => run(`Populaires du Mali${category ? " / " + category : ""}`, { action: "popular", country: COUNTRY, category: category || undefined, limit, auto_import: direct });
   const runSearch = () => query.trim().length < 2 ? say("Saisissez au moins 2 caractères") :
-    run(`Recherche « ${query} »`, { action: "search_channels", query, country: country === "WORLD" ? undefined : country, limit, auto_import: direct });
+    run(`Recherche « ${query} »`, { action: "search_channels", query, country: COUNTRY, limit, auto_import: direct });
   const addUrl = () => !url.trim() ? say("Saisissez une URL") :
-    run("Ajout URL", { action: platform === "youtube" ? "add_youtube_url" : "add_tiktok_url", url: url.trim(), country: country === "WORLD" ? undefined : country, category: category || undefined, auto_import: direct });
-
-  async function bulk() {
-    if (!confirm("Importer les contenus populaires de TOUS les pays activés (par lots) ?")) return;
-    setBusy(true); let offset: number | null = 0; let n = 0;
-    while (offset !== null) {
-      const r: Row = await call({ action: "import_popular_bulk", offset, batch: 20, per_country: 10, region: bulkRegion || undefined, category: category || undefined, auto_import: direct });
-      if (r.error) { say(`Erreur : Import massif : ${r.error}`); break; }
-      n += r.countries_processed ?? 0;
-      say(`Lot ${n}/${r.countries_total} pays — ${r.pending} à valider, ${r.duplicates} doublons, ${r.units} unités API${r.errors?.length ? `, ${r.errors.length} pays en erreur` : ""}`);
-      if (r.quota_reached) { say("Attention : Quota journalier atteint : relancez demain, l’import reprendra avec les nouveaux contenus."); break; }
-      offset = r.next_offset ?? null;
-    }
-    setJobF(null); setStatusF("pending"); setBusy(false); say("Import massif terminé."); setTab("candidates"); loadCands(null, "pending");
-  }
+    run("Ajout URL", { action: platform === "youtube" ? "add_youtube_url" : "add_tiktok_url", url: url.trim(), country: COUNTRY, category: category || undefined, auto_import: direct });
 
   async function validate() {
     const ids = new Set(sel);
@@ -130,7 +115,7 @@ export default function GlobalContentManager() {
 
   const loadCatalog = useCallback(async () => {
     const [v, s] = await Promise.all([
-      supabase.from("videos").select("id,title,platform,country_code,status,is_featured,origin,thumbnail_url,creator_profiles(public_name)").order("created_at", { ascending: false }).limit(60),
+      supabase.from("videos").select("id,title,platform,status,is_featured,origin,thumbnail_url,creator_profiles(public_name)").order("created_at", { ascending: false }).limit(60),
       supabase.from("editorial_selections").select("*").order("created_at", { ascending: false }),
     ]);
     setVideos(v.data ?? []); setSelections(s.data ?? []);
@@ -173,7 +158,7 @@ export default function GlobalContentManager() {
   async function createSelection() {
     if (nsTitle.trim().length < 2) return say("Titre requis");
     const { error } = await supabase.from("editorial_selections").insert({
-      section: nsSection, title: nsTitle.trim(), country_code: nsCountry || null,
+      section: nsSection, title: nsTitle.trim(),
       starts_at: nsStart ? new Date(nsStart).toISOString() : null, ends_at: nsEnd ? new Date(nsEnd).toISOString() : null,
     });
     say(error ? `Erreur : ${error.message}` : "Sélection créée"); setNsTitle(""); loadCatalog();
@@ -188,7 +173,6 @@ export default function GlobalContentManager() {
     setBusy(false); loadLogs();
   }
 
-  const byRegion = useMemo(() => REGIONS.map((r) => [r, countries.filter((c) => c.region === r)] as [string, Row[]]), [countries]);
   const allSel = cands.length > 0 && sel.size === cands.length;
   const embed = (c: Row) => c.platform === "youtube" ? `https://www.youtube.com/embed/${c.external_id}` : `https://www.tiktok.com/embed/v2/${c.external_id}`;
 
@@ -217,15 +201,11 @@ export default function GlobalContentManager() {
       {tab === "import" && <section className="card">
         <div className="row">
           <label>Plateforme<select value={platform} onChange={(e) => setPlatform(e.target.value as any)}><option value="youtube">YouTube</option><option value="tiktok">TikTok (URL uniquement)</option></select></label>
-          <label>Pays<select value={country} onChange={(e) => setCountry(e.target.value)}>
-            <option value="WORLD">Monde</option>
-            {byRegion.map(([r, list]) => <optgroup key={r} label={r.toUpperCase()}>{list.map((c) => <option key={c.code} value={c.code}>{c.name_fr} ({c.code})</option>)}</optgroup>)}
-          </select></label>
           <label>Catégorie<select value={category} onChange={(e) => setCategory(e.target.value)}><option value="">Toutes</option>{cats.map((c) => <option key={c.slug} value={c.slug}>{c.name_fr}</option>)}</select></label>
           <label>Nombre<input type="number" min={5} max={50} value={limit} onChange={(e) => setLimit(+e.target.value)} /></label>
         </div>
         {platform === "youtube" && <div className="row">
-          <button className="btn" disabled={busy} onClick={runPopular}>Populaires du pays</button>
+          <button className="btn" disabled={busy} onClick={runPopular}>Populaires du Mali</button>
           <input placeholder="Rechercher des chaînes publiques…" value={query} onChange={(e) => setQuery(e.target.value)} style={{ flex: 1, minWidth: 180 }} />
           <button className="btn" disabled={busy} onClick={runSearch}>Chercher</button>
         </div>}
@@ -234,11 +214,6 @@ export default function GlobalContentManager() {
           <button className="btn" disabled={busy} onClick={addUrl}>Ajouter l’URL</button>
         </div>
         <label className="chk"><input type="checkbox" checked={direct} onChange={(e) => setDirect(e.target.checked)} /> Importer directement, sans étape de validation</label>
-        <hr />
-        <div className="row">
-          <label>Import massif — région<select value={bulkRegion} onChange={(e) => setBulkRegion(e.target.value)}><option value="">Tous les pays activés</option>{REGIONS.map((r) => <option key={r} value={r}>{r}</option>)}</select></label>
-          <button className="btn red" disabled={busy} onClick={bulk}>IMPORT POPULAR CONTENT</button>
-        </div>
         <p className="mut">Les contenus importés sont référencés gratuitement : ce n’est jamais un partenariat. Pas de téléchargement, lecteurs officiels uniquement.</p>
       </section>}
 
@@ -257,7 +232,7 @@ export default function GlobalContentManager() {
             <input type="checkbox" checked={sel.has(c.id)} onChange={() => { const n = new Set(sel); n.has(c.id) ? n.delete(c.id) : n.add(c.id); setSel(n); }} />
             <img src={c.payload?.thumbnail_url || c.payload?.avatar_url || ""} alt="" onError={(e) => ((e.target as HTMLImageElement).style.visibility = "hidden")} />
             <div className="grow"><b>{c.title}</b>
-              <small>{c.kind === "video" ? "Vidéo" : "Profil"} · {c.platform} · {c.payload?.country ?? "—"}{c.payload?.official_subscriber_count ? ` · ${Number(c.payload.official_subscriber_count).toLocaleString("fr-FR")} abonnés officiels` : ""}</small>
+              <small>{c.kind === "video" ? "Vidéo" : "Profil"} · {c.platform} {c.payload?.official_subscriber_count ? ` · ${Number(c.payload.official_subscriber_count).toLocaleString("fr-FR")} abonnés officiels` : ""}</small>
               {c.error && <small className="r">{c.error}</small>}</div>
             {c.kind === "video" && <button className="btn sm" onClick={() => setPreview(c)}>Prévisualiser</button>}
             <a className="btn sm" href={c.url} target="_blank" rel="noopener noreferrer">Original</a>
@@ -269,7 +244,7 @@ export default function GlobalContentManager() {
       {tab === "catalog" && <section className="card"><div className="list">
         {videos.map((v) => <div className="item" key={v.id}>
           <img src={v.thumbnail_url || ""} alt="" onError={(e) => ((e.target as HTMLImageElement).style.visibility = "hidden")} />
-          <div className="grow"><b>{v.title}</b><small>{v.creator_profiles?.public_name} · {v.platform} · {v.country_code ?? "—"} · {v.origin} · {v.status}</small></div>
+          <div className="grow"><b>{v.title}</b><small>{v.creator_profiles?.public_name} · {v.platform} · {v.origin} · {v.status}</small></div>
           <select defaultValue="" onChange={(e) => { addToSelection(v.id, e.target.value); e.target.value = ""; }}>
             <option value="">Sélection…</option>{selections.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
           </select>
@@ -283,13 +258,12 @@ export default function GlobalContentManager() {
         <div className="row">
           <label>Rubrique<select value={nsSection} onChange={(e) => setNsSection(e.target.value)}>{SECTIONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
           <label>Titre<input value={nsTitle} onChange={(e) => setNsTitle(e.target.value)} /></label>
-          <label>Pays<select value={nsCountry} onChange={(e) => setNsCountry(e.target.value)}><option value="">Tous</option>{countries.map((c) => <option key={c.code} value={c.code}>{c.name_fr}</option>)}</select></label>
           <label>Début<input type="datetime-local" value={nsStart} onChange={(e) => setNsStart(e.target.value)} /></label>
           <label>Fin<input type="datetime-local" value={nsEnd} onChange={(e) => setNsEnd(e.target.value)} /></label>
           <button className="btn red" onClick={createSelection}>Programmer</button>
         </div>
         <div className="list">{selections.map((s) => <div className="item" key={s.id}><div className="grow"><b>{s.title}</b>
-          <small>{SECTIONS.find(([k]) => k === s.section)?.[1]} · {s.country_code ?? "Monde"} · {s.starts_at ? new Date(s.starts_at).toLocaleString("fr-FR") : "dès maintenant"} → {s.ends_at ? new Date(s.ends_at).toLocaleString("fr-FR") : "sans fin"}</small></div></div>)}</div>
+          <small>{SECTIONS.find(([k]) => k === s.section)?.[1]} · {s.starts_at ? new Date(s.starts_at).toLocaleString("fr-FR") : "dès maintenant"} → {s.ends_at ? new Date(s.ends_at).toLocaleString("fr-FR") : "sans fin"}</small></div></div>)}</div>
       </section>}
 
       {tab === "links" && <section className="card">
@@ -315,7 +289,7 @@ export default function GlobalContentManager() {
         <div className="list">{syncLogs.map((l) => <div className="item" key={l.id}><div className="grow"><b>{l.scope} — {l.status}</b>
           <small>{new Date(l.started_at).toLocaleString("fr-FR")} · {l.items_checked} vérifiés · {l.items_unavailable} indisponibles · {l.api_units_used} unités API</small>{l.error && <small className="r">{l.error}</small>}</div></div>)}</div>
         <h3>Imports récents</h3>
-        <div className="list">{jobs.map((j) => <div className="item" key={j.id}><div className="grow"><b>{j.platform} · {j.job_type}{j.country_code ? ` · ${j.country_code}` : ""} — {j.status}</b>
+        <div className="list">{jobs.map((j) => <div className="item" key={j.id}><div className="grow"><b>{j.platform} · {j.job_type} — {j.status}</b>
           <small>{new Date(j.created_at).toLocaleString("fr-FR")}</small>{j.error && <small className="r">{j.error}</small>}</div>
           <button className="btn sm" onClick={() => { setJobF(j.id); setStatusF("pending"); setTab("candidates"); }}>Voir</button></div>)}</div>
       </section>}
