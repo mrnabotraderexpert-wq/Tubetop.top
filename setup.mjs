@@ -1,0 +1,20 @@
+// Range les fichiers à plat dans les bons dossiers Next.js avant le build
+import fs from "node:fs"; import path from "node:path";
+const map = {
+  "p-accueil.tsx": "app/page.tsx",
+  "p-creator.tsx": "app/creator/[handle]/page.tsx",
+  "p-video.tsx": "app/video/[id]/page.tsx",
+  "p-links.tsx": "app/dashboard/links/page.tsx",
+  "p-admin.tsx": "app/admin/contenu/page.tsx",
+  "layout.tsx": "app/layout.tsx",
+  "ui.tsx": "components/ui.tsx",
+  "PromoLinks.tsx": "components/PromoLinks.tsx",
+  "catalog.ts": "lib/catalog.ts",
+  "supabase.ts": "lib/supabase.ts",
+  "maquette.html": "public/maquette.html",
+};
+for (const [src, dest] of Object.entries(map)) {
+  if (!fs.existsSync(src)) { console.log("absent:", src); continue; }
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  fs.renameSync(src, dest); console.log(src, "->", dest);
+}
