@@ -37,8 +37,13 @@ function VideoInner() {
     <Shell>
       <div className="tt-player">
         {play
-          ? <iframe src={embedUrl(v)} loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen style={{ aspectRatio: yt && !v.is_short ? "16/9" : "9/16", maxHeight: "78vh" }} />
-          : <div className="tt-th" style={{ aspectRatio: "16/9", borderRadius: 14, overflow: "hidden" }}>
+          ? (yt
+              ? <iframe src={embedUrl(v)} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" style={{ aspectRatio: !v.is_short ? "16/9" : "9/16", maxHeight: "78vh" }} />
+              : <div style={{ maxWidth: 360, margin: "0 auto" }}>
+                  <iframe src={embedUrl(v)} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" scrolling="no" title="Lecteur TikTok officiel" style={{ width: "100%", height: 740, maxHeight: "82vh", background: "#000" }} />
+                  <p style={{ color: "var(--mut)", fontSize: 12, textAlign: "center", margin: "8px 0 0" }}>La vidéo ne s’affiche pas ? Certains créateurs bloquent l’intégration. <a style={{ textDecoration: "underline" }} href={v.url} target="_blank" rel="noopener noreferrer">Ouvrir sur TikTok</a></p>
+                </div>)
+          : <div className="tt-th" style={{ aspectRatio: yt ? "16/9" : "9/16", maxHeight: "70vh", maxWidth: yt ? undefined : 360, margin: "0 auto", borderRadius: 14, overflow: "hidden" }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {v.thumbnail_url && <img src={v.thumbnail_url} alt="" />}
               <button className="tt-btn red" style={{ position: "relative" }} onClick={() => { setPlay(true); track("embedded_play", v.creator_id, v.id); setV((p) => p ? { ...p, views: (p.views ?? 0) + 1 } : p); }}>Lire dans le lecteur officiel</button>
