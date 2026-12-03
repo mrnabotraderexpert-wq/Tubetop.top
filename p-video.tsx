@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { getVideo, embedUrl, getCountryNames, track, type Video } from "@/lib/catalog";
 import { supabase } from "@/lib/supabase";
-import { Shell, Avatar, LISTING_LABEL, fmt } from "@/components/ui";
+import { Shell, Avatar, LISTING_LABEL, fmt, IcLike, IcShare, IcEye } from "@/components/ui";
 import PromoLinks from "@/components/PromoLinks";
 
 function VideoInner() {
@@ -18,14 +18,14 @@ function VideoInner() {
     if (u && id) { const { data } = await supabase.from("favorites").select("video_id").eq("user_id", u).eq("video_id", id).maybeSingle(); setLiked(!!data); }
   })(); }, [id]);
   async function like() {
-    if (!uid) return setNote("Connectez-vous via « Espace créateur » pour aimer une vidéo.");
+    if (!uid) return setNote("Connectez-vous (menu Compte) pour aimer une vidéo.");
     const { error } = liked ? await supabase.from("favorites").delete().eq("user_id", uid).eq("video_id", id)
                             : await supabase.from("favorites").insert({ user_id: uid, video_id: id });
-    if (error) setNote(error.message); else { setLiked(!liked); setNote(""); }
+    if (error) setNote(error.message); else { setLiked(!liked); setNote(""); setV((p) => p ? { ...p, likes: Math.max(0, (p.likes ?? 0) + (liked ? -1 : 1)) } : p); }
   }
   async function share(creatorId: string) {
     const url = window.location.href;
-    try { if (navigator.share) await navigator.share({ title: v?.title, url }); else { await navigator.clipboard.writeText(url); setNote("Lien copié."); } track("share", creatorId, id); }
+    try { if (navigator.share) await navigator.share({ title: v?.title, url }); else { await navigator.clipboard.writeText(url); setNote("Lien copié."); } track("share", creatorId, id); setV((p) => p ? { ...p, shares: (p.shares ?? 0) + 1 } : p); }
     catch { /* partage annulé */ }
   }
   useEffect(() => { getVideo(id).then((x) => { setV(x); if (x) track("impression", x.creator_id, x.id); }); getCountryNames().then(setNames); }, [id]);
@@ -41,7 +41,7 @@ function VideoInner() {
           : <div className="tt-th" style={{ aspectRatio: "16/9", borderRadius: 14, overflow: "hidden" }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {v.thumbnail_url && <img src={v.thumbnail_url} alt="" />}
-              <button className="tt-btn red" style={{ position: "relative" }} onClick={() => { setPlay(true); track("embedded_play", v.creator_id, v.id); }}>Lire dans le lecteur officiel</button>
+              <button className="tt-btn red" style={{ position: "relative" }} onClick={() => { setPlay(true); track("embedded_play", v.creator_id, v.id); setV((p) => p ? { ...p, views: (p.views ?? 0) + 1 } : p); }}>Lire dans le lecteur officiel</button>
             </div>}
         <h1 style={{ fontSize: 22, margin: "14px 0 6px" }}>{v.title}</h1>
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
@@ -53,8 +53,9 @@ function VideoInner() {
           <a className="tt-btn" href={v.url} target="_blank" rel="noopener noreferrer" onClick={() => track(yt ? "outbound_youtube" : "outbound_tiktok", v.creator_id, v.id)}>Ouvrir l’original</a>
         </div>
         <div style={{ display: "flex", gap: 8, margin: "12px 0", flexWrap: "wrap" }}>
-          <button className="tt-btn" onClick={like}>{liked ? "Aimé" : "J’aime"}</button>
-          {c && <button className="tt-btn" onClick={() => share(v.creator_id)}>Partager</button>}
+          <span className="tt-btn" aria-label="Nombre de vues" style={{ cursor: "default" }}><IcEye />{fmt(v.views ?? 0)} vues</span>
+          <button className={"tt-btn" + (liked ? " gold" : "")} onClick={like} aria-pressed={liked}><IcLike />{liked ? "Aimé" : "J’aime"} · {fmt(v.likes ?? 0)}</button>
+          {c && <button className="tt-btn" onClick={() => share(v.creator_id)}><IcShare />Partager · {fmt(v.shares ?? 0)}</button>}
           {note && <span className="tt-msg" style={{ margin: 0 }}>{note}</span>}
         </div>
         {c && <PromoLinks creatorId={c.id} />}

@@ -17,10 +17,18 @@ const ERR: Record<string, string> = {
   consent_required: "Cochez la case de certification avant de continuer.",
   mali_only: "Ce challenge est réservé aux créateurs du Mali.",
   payment_required: "Ce challenge est payant : utilisez le bouton de paiement.",
-  bad_address: "Numéro de réception invalide (8 caractères minimum).",
+  bad_address: "Numéro de réception invalide : saisissez votre numéro Orange ou Moov Money à 8 chiffres (ex. 76 00 00 00).",
+  maya_bad_response: "Le service de paiement ne répond pas correctement. Réessayez dans un instant.",
   maya_not_configured: "Le paiement automatique n’est pas encore ouvert. Réessayez plus tard.",
   free_challenge: "Ce challenge est gratuit.",
 };
+// Numéro malien à 8 chiffres (accepte +223, 00223, espaces, tirets)
+function phone8(v: string): string | null {
+  let d = v.replace(/\D/g, "");
+  if (d.startsWith("00223")) d = d.slice(5);
+  else if (d.startsWith("223") && d.length === 11) d = d.slice(3);
+  return /^\d{8}$/.test(d) ? d : null;
+}
 const explain = (m: string) => Object.entries(ERR).find(([k]) => m.includes(k))?.[1] ?? m;
 function useNow() { const [n, setN] = useState(Date.now()); useEffect(() => { const t = setInterval(() => setN(Date.now()), 1000); return () => clearInterval(t); }, []); return n; }
 function remain(end: string, now: number) { const s = Math.max(0, Math.floor((new Date(end).getTime() - now) / 1000)); return { d: Math.floor(s / 86400), h: Math.floor((s % 86400) / 3600), m: Math.floor((s % 3600) / 60), s: s % 60, done: s === 0 }; }
@@ -63,7 +71,9 @@ function Inner() {
     if (!consent) return setMsg(ERR.consent_required);
     setBusy(true); setMsg("");
     if (c.entry_fee > 0) {
-      const { data, error } = await supabase.functions.invoke("crown-maya", { body: { action: "challenge_create", challenge_id: c.id, video_id: vid, address: addr.trim(), consent: true } });
+      const num = phone8(addr);
+      if (!num) { setBusy(false); return setMsg(ERR.bad_address); }
+      const { data, error } = await supabase.functions.invoke("crown-maya", { body: { action: "challenge_create", challenge_id: c.id, video_id: vid, address: num, consent: true } });
       setBusy(false);
       if (error) return setMsg(await fnError(error));
       if (data?.pay_url) { setPayUrl(data.pay_url); setMsg("Ouvrez la page de paiement, payez, puis revenez ici : votre participation sera validée automatiquement."); }
@@ -111,7 +121,7 @@ function Inner() {
             : <>
               {mine && mine.status === "pending" && <span className="tt-st pending">En attente de la confirmation du paiement</span>}
               <select value={vid} onChange={(e) => setVid(e.target.value)}><option value="">Choisir ma vidéo</option>{vids.map((v) => <option key={v.id} value={v.id}>{v.title}</option>)}</select>
-              <input placeholder="Votre numéro Mobile Money pour recevoir vos gains" value={addr} onChange={(e) => setAddr(e.target.value)} />
+              <input type="tel" inputMode="numeric" autoComplete="tel" placeholder="Votre numéro Orange/Moov pour recevoir vos gains (ex. 76 00 00 00)" value={addr} onChange={(e) => setAddr(e.target.value)} />
               <label style={{ flexDirection: "row", alignItems: "flex-start", gap: 10, fontSize: 13, color: "#dfe3ee" }}>
                 <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} style={{ marginTop: 3 }} />
                 <span>Je certifie être le propriétaire de cette vidéo. J’accepte que la propriété soit vérifiée avant tout versement de gains si je remporte la couronne.</span>

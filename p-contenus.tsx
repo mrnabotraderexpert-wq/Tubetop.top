@@ -17,6 +17,13 @@ async function validTron(a: string) {
   const h = await crypto.subtle.digest("SHA-256", await crypto.subtle.digest("SHA-256", b.slice(0, 21)));
   return b[0] === 0x41 && new Uint8Array(h).slice(0, 4).every((x, i) => x === b[21 + i]);
 }
+// Numéro malien à 8 chiffres (accepte +223, 00223, espaces, tirets)
+function phone8(v: string): string | null {
+  let d = v.replace(/\D/g, "");
+  if (d.startsWith("00223")) d = d.slice(5);
+  else if (d.startsWith("223") && d.length === 11) d = d.slice(3);
+  return /^\d{8}$/.test(d) ? d : null;
+}
 const RESERVED = ["admin", "api", "creator", "video", "youtube", "tiktok", "trending", "login", "signup", "settings", "dashboard", "search", "category", "country", "promote", "legal", "support"];
 const ERR: Record<string, string> = {
   active_video_limit_reached: "Vous avez atteint le nombre maximum de vidéos actives. Masquez ou supprimez-en une pour en ajouter une autre.",
@@ -27,7 +34,10 @@ const ERR: Record<string, string> = {
   reference_too_short: "Référence trop courte : collez la référence complète de votre paiement.",
   maya_not_configured: "Le paiement automatique n’est pas encore ouvert. Réessayez plus tard.",
   mali_only: "La couronne est réservée aux créateurs du Mali.",
-  bad_address: "Adresse de réception invalide : vérifiez-la.",
+  bad_address: "Numéro de réception invalide : saisissez votre numéro Orange ou Moov Money à 8 chiffres (ex. 76 00 00 00).",
+  no_creator_profile: "Créez d’abord votre profil créateur.",
+  login_required: "Votre session a expiré : reconnectez-vous.",
+  maya_bad_response: "Le service de paiement ne répond pas correctement. Réessayez dans un instant.",
   already_approved: "Votre participation de cette semaine est déjà validée.",
 };
 const explain = (m: string) => Object.entries(ERR).find(([k]) => m.includes(k))?.[1] ?? (m.includes("duplicate key") ? (m.includes("handle") ? ERR.creator_profiles_handle : ERR.duplicate) : m);
@@ -130,12 +140,14 @@ export default function MesContenus() {
     try { const j = await error.context.json(); return explain(String(j.error ?? error.message)); } catch { return explain(String(error?.message ?? error)); }
   }
   async function payMaya() {
+    const num = phone8(addr);
+    if (!num) return setMsg(ERR.bad_address);
     setBusy(true); setMsg("");
-    const { data, error } = await supabase.functions.invoke("crown-maya", { body: { action: "create", address: addr.trim() } });
+    const { data, error } = await supabase.functions.invoke("crown-maya", { body: { action: "create", address: num } });
     setBusy(false);
     if (error) return setMsg(await fnError(error));
     if (data?.status === "approved") { setMsg("Participation déjà validée."); return load(); }
-    if (data?.pay_url) { setPayUrl(data.pay_url); setMsg("Ouvrez la page de paiement, payez 1 000 FCFA, puis revenez ici : la validation est automatique."); }
+    if (data?.pay_url) { setPayUrl(data.pay_url); setMsg("Ouvrez la page de paiement, payez 1 000 FCFA, collez le SMS de confirmation sur Maya-Pay, puis revenez ici : la validation est automatique."); }
     load();
   }
   useEffect(() => {
@@ -204,7 +216,7 @@ export default function MesContenus() {
           ? <span className="tt-st approved">Participation validée pour cette semaine</span>
           : <>
             <p style={{ margin: 0 }}>Montant : <b>1 000 FCFA (Orange Money ou Moov Money)</b></p>
-            <input placeholder="Votre numéro Mobile Money pour recevoir vos gains" value={addr} onChange={(e) => setAddr(e.target.value)} />
+            <input type="tel" inputMode="numeric" autoComplete="tel" placeholder="Votre numéro Orange/Moov pour recevoir vos gains (ex. 76 00 00 00)" value={addr} onChange={(e) => setAddr(e.target.value)} />
             <button className="tt-btn red" disabled={busy} onClick={payMaya}>{busy ? "Préparation…" : "Payer 1 000 FCFA avec Maya-Pay"}</button>
             {payUrl && <a className="tt-btn" href={payUrl} target="_blank" rel="noopener noreferrer">Ouvrir la page de paiement</a>}
             {pay.entry_status === "pending" && <span className="tt-st pending">En attente de la confirmation du paiement</span>}

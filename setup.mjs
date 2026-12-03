@@ -6,11 +6,13 @@ const map = {
   "p-video.tsx": "app/video/page.tsx",
   "p-links.tsx": "app/dashboard/links/page.tsx",
   "p-contenus.tsx": "app/dashboard/contenus/page.tsx",
+  "p-profil.tsx": "app/dashboard/profil/page.tsx",
   "p-hub.tsx": "app/admin/page.tsx",
   "p-challenge.tsx": "app/challenge/page.tsx",
   "p-adm-challenges.tsx": "app/admin/challenges/page.tsx",
   "p-admin.tsx": "app/admin/contenu/page.tsx",
   "p-couronnes.tsx": "app/admin/couronnes/page.tsx",
+  "p-resultats.tsx": "app/resultats/page.tsx",
   "layout.tsx": "app/layout.tsx",
   "ui.tsx": "components/ui.tsx",
   "PromoLinks.tsx": "components/PromoLinks.tsx",
@@ -18,6 +20,8 @@ const map = {
   "supabase.ts": "lib/supabase.ts",
   "crownImg.ts": "lib/crownImg.ts",
   "maquette.html": "public/maquette.html",
+  "story-poster.png": "public/stories/assets/poster.png",
+  "story-logo.png": "public/stories/assets/logo.png",
 };
 for (const [src, dest] of Object.entries(map)) {
   if (!fs.existsSync(src)) { console.log("absent:", src); continue; }

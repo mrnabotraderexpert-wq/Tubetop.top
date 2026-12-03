@@ -10,7 +10,7 @@ export default function AdminCouronnes() {
   const [ok, setOk] = useState<boolean | undefined>(undefined);
   const [rows, setRows] = useState<E[]>([]); const [names, setNames] = useState<Record<string, string>>({});
   const [pays, setPays] = useState<any[]>([]); const [mo, setMo] = useState(""); const [mv, setMv] = useState(""); const [sps, setSps] = useState<any[]>([]); const [countries, setCountries] = useState<{ code: string; name_fr: string }[]>([]);
-  const [sn, setSn] = useState(""); const [sl, setSl] = useState(""); const [su, setSu] = useState(""); const [sc, setSc] = useState(""); const [sd, setSd] = useState(""); const [se, setSe] = useState(""); const [mm, setMm] = useState(""); const [msg, setMsg] = useState("");
+  const [sn, setSn] = useState(""); const [sl, setSl] = useState(""); const [su, setSu] = useState(""); const [sc, setSc] = useState(""); const [sd, setSd] = useState(""); const [se, setSe] = useState(""); const [mm, setMm] = useState(""); const [msg, setMsg] = useState(""); const [fe, setFe] = useState(false);
 
   const load = useCallback(async () => {
     const { data: s } = await supabase.auth.getSession();
@@ -36,6 +36,8 @@ export default function AdminCouronnes() {
     setMo(gv("crown.maya_orange")); setMv(gv("crown.maya_moov"));
     const { data: st } = await supabase.from("admin_settings").select("value").eq("key", "crown.mobile_money_info").maybeSingle();
     setMm(typeof st?.value === "string" ? st.value : "");
+    const { data: fr } = await supabase.from("admin_settings").select("value").eq("key", "crown.free_entry_enabled").maybeSingle();
+    setFe(String(fr?.value ?? "true").toLowerCase() !== "false");
   }, []);
   useEffect(() => { load(); }, [load]);
 
@@ -80,6 +82,12 @@ export default function AdminCouronnes() {
     const { data, error } = await supabase.functions.invoke("crown-maya", { body: { action: "sync" } });
     setMsg(error ? "Vérification impossible : " + error.message : `${data?.checked ?? 0} paiement(s) vérifié(s), ${data?.approved ?? 0} validé(s).`); load();
   }
+  async function toggleFree() {
+    const next = !fe;
+    const { error } = await supabase.from("admin_settings").update({ value: next }).eq("key", "crown.free_entry_enabled");
+    if (error) { setMsg(error.message); return; }
+    setFe(next); setMsg(next ? "Accès gratuit activé." : "Accès gratuit désactivé : la participation est payante.");
+  }
   async function saveMm() {
     const { error } = await supabase.from("admin_settings").update({ value: mm.trim() }).eq("key", "crown.mobile_money_info");
     setMsg(error ? error.message : "Infos Mobile Money enregistrées.");
@@ -97,12 +105,17 @@ export default function AdminCouronnes() {
   return (
     <Shell><AdminNav active="/admin/couronnes" /><h2>Participations Roi et Reine</h2>
       <div className="tt-box"><div className="tt-form">
+        <b>Accès gratuit (couronne Roi/Reine)</b>
+        <button className={"tt-btn " + (fe ? "gold" : "red")} onClick={toggleFree}>{fe ? "Accès gratuit : ACTIVÉ — cliquer pour rendre payant" : "Accès payant : cliquer pour rendre gratuit"}</button>
+        <small style={{ color: "var(--mut)" }}>Gratuit : possible seulement quand un sponsor avec cagnotte est actif ; la participation est alors validée automatiquement. Payant : 1000 FCFA via Maya-Pay.</small>
+      </div></div>
+      <div className="tt-box"><div className="tt-form">
         <b>Paiement automatique Maya-Pay (Mali, 1000 FCFA)</b>
         <input placeholder="Numéro marchand Orange Money" value={mo} onChange={(e) => setMo(e.target.value)} />
         <input placeholder="Numéro marchand Moov Money" value={mv} onChange={(e) => setMv(e.target.value)} />
         <button className="tt-btn" onClick={saveMaya}>Enregistrer les numéros</button>
         <button className="tt-btn red" onClick={syncMaya}>Vérifier les paiements maintenant</button>
-        <small style={{ color: "var(--mut)" }}>Au moins un numéro est nécessaire pour ouvrir le paiement automatique. Les participations sont validées dès que Maya-Pay confirme le SMS.</small>
+        <small style={{ color: "var(--mut)" }}>Au moins un numéro est nécessaire pour ouvrir le paiement automatique. Les participations (Maya-Pay et sponsorisées) sont validées automatiquement, vérification toutes les 2 minutes.</small>
       </div></div>
       <div className="tt-box"><div className="tt-form">
         <b>Paiement Mobile Money (Mali, 1000 FCFA)</b>
@@ -131,8 +144,8 @@ export default function AdminCouronnes() {
           <button className="tt-btn" onClick={() => deleteSponsor(p)}>Supprimer</button>
         </div>; })}
       <div className="tt-box"><div className="tt-form">
-        <b>Gains de la semaine passée (70 % aux gagnants, 30 % plateforme)</b>
-        <button className="tt-btn red" onClick={compute}>Calculer les gains</button>
+        <b>Gains de la semaine passée (70 % aux gagnants, 30 % plateforme) — calcul automatique chaque jour à 00h10 UTC</b>
+        <button className="tt-btn red" onClick={compute}>Recalculer maintenant (facultatif)</button>
         <small style={{ color: "var(--mut)" }}>Sans risque de doublon : relancer ne recrée pas les gains déjà calculés.</small></div></div>
       {pays.map((p) => <div className="tt-box" key={p.id} style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
         <div style={{ flex: 1, minWidth: 200 }}><b>{p.crown === "king" ? "Roi" : "Reine"} · {p.country_code} · {p.amount} {p.currency}</b>

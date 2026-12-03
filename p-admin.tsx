@@ -332,11 +332,11 @@ export default function GlobalContentManager() {
 
 function Style() {
   return <style>{`
-.gcm{--bg:#08090D;--card:#12151D;--red:#FF304F;--cy:#20D9F3;--mut:#9aa3b5;--line:#232836;background:var(--bg);color:#fff;min-height:100vh;padding:14px;font:15px/1.45 "Segoe UI",system-ui,sans-serif;box-sizing:border-box}
+.gcm{--bg:#030814;--card:#0a1432;--red:#ff1f3d;--cy:#3da0ff;--mut:#9fb0d0;--line:rgba(70,130,255,.28);background:radial-gradient(900px 420px at 85% -8%,rgba(29,107,255,.25),transparent 60%),var(--bg);color:#fff;min-height:100vh;padding:14px;font:15px/1.45 "Segoe UI",system-ui,sans-serif;box-sizing:border-box}
 .gcm *{box-sizing:border-box}
 .gcm header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:10px}
 .gcm h1{font-size:18px;margin:0;letter-spacing:1px}.gcm h2,.gcm h3{margin:10px 0 8px}
-.gcm .logo{font-weight:900;font-style:italic;font-size:26px}.gcm .logo b{color:var(--red)}
+.gcm .logo{font-weight:900;font-style:italic;font-size:26px}.gcm .logo b{color:#f5c542}
 .gcm nav{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px}
 .gcm .pill{flex:none;border:1px solid var(--line);background:var(--card);color:#fff;border-radius:30px;padding:8px 14px;cursor:pointer}
 .gcm .pill.on{background:var(--red);border-color:var(--red);font-weight:700}
