@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
@@ -12,6 +12,15 @@ function VideoInner() {
   const id = useSearchParams().get("id") ?? "";
   const [v, setV] = useState<Video | null | undefined>(undefined);
   const [names, setNames] = useState<Record<string, string>>({}); const [play, setPlay] = useState(false);
+  const ttRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!play || !v || v.platform !== "tiktok" || !ttRef.current) return;
+    if (!/^\d+$/.test(v.external_id)) return;
+    ttRef.current.innerHTML = `<blockquote class="tiktok-embed" cite="${encodeURI(v.url)}" data-video-id="${v.external_id}" style="max-width:605px;min-width:300px;margin:0 auto"><section></section></blockquote>`;
+    document.querySelectorAll('script[data-tt-embed]').forEach((s) => s.remove());
+    const sc = document.createElement("script"); sc.src = "https://www.tiktok.com/embed.js"; sc.async = true; sc.setAttribute("data-tt-embed", "1");
+    document.body.appendChild(sc);
+  }, [play, v]);
   const [liked, setLiked] = useState(false); const [uid, setUid] = useState<string | null>(null); const [note, setNote] = useState("");
   useEffect(() => { (async () => {
     const { data: ss } = await supabase.auth.getSession(); const u = ss.session?.user.id ?? null; setUid(u);
@@ -39,9 +48,10 @@ function VideoInner() {
         {play
           ? (yt
               ? <iframe src={embedUrl(v)} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" style={{ aspectRatio: !v.is_short ? "16/9" : "9/16", maxHeight: "78vh" }} />
-              : <div style={{ maxWidth: 360, margin: "0 auto" }}>
-                  <iframe src={embedUrl(v)} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" scrolling="no" title="Lecteur TikTok officiel" style={{ width: "100%", height: 740, maxHeight: "82vh", background: "#000" }} />
-                  <p style={{ color: "var(--mut)", fontSize: 12, textAlign: "center", margin: "8px 0 0" }}>La vidéo ne s’affiche pas ? Certains créateurs bloquent l’intégration. <a style={{ textDecoration: "underline" }} href={v.url} target="_blank" rel="noopener noreferrer">Ouvrir sur TikTok</a></p>
+              : <div style={{ maxWidth: 400, margin: "0 auto" }}>
+                  <div ref={ttRef} style={{ minHeight: 420 }} />
+                  <a className="tt-btn red" style={{ display: "flex", justifyContent: "center", marginTop: 10 }} href={v.url} target="_blank" rel="noopener noreferrer">Ouvrir sur TikTok</a>
+                  <p style={{ color: "var(--mut)", fontSize: 12, textAlign: "center", margin: "8px 0 0" }}>Si la vidéo ne s’affiche pas, c’est que le créateur ou ta connexion bloque l’intégration TikTok.</p>
                 </div>)
           : <div className="tt-th" style={{ aspectRatio: yt ? "16/9" : "9/16", maxHeight: "70vh", maxWidth: yt ? undefined : 360, margin: "0 auto", borderRadius: 14, overflow: "hidden" }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
