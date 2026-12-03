@@ -16,7 +16,7 @@ export function Avatar({ c, size = 40 }: { c?: Creator; size?: number }) {
     : <div className="tt-av" style={{ width: size, height: size, fontSize: size / 3 }}>{ini}</div>;
 }
 
-export function VideoCard({ v }: { v: Video; names?: Record<string, string> }) {
+export function VideoCard({ v, names }: { v: Video; names: Record<string, string> }) {
   const c = v.creator;
   return (
     <Link className={"tt-vc " + v.platform} href={`/video?id=${v.id}`}>
@@ -29,17 +29,17 @@ export function VideoCard({ v }: { v: Video; names?: Record<string, string> }) {
       </div>
       <div className="tt-vi"><Avatar c={c} />
         <div><h3>{v.title}</h3>
-          <p>{c?.public_name}</p>
+          <p>{c?.public_name} · {v.country_code ? names[v.country_code] ?? v.country_code : "Monde"}</p>
           <p className="tt-src">Source : {v.platform === "youtube" ? "YouTube" : "TikTok"}{c ? ` · ${LISTING_LABEL[c.listing_status]}` : ""}</p>
         </div></div>
     </Link>
   );
 }
 
-export function CreatorCard({ c }: { c: Creator; names?: Record<string, string> }) {
+export function CreatorCard({ c, names }: { c: Creator; names: Record<string, string> }) {
   return (
     <div className="tt-cc"><Avatar c={c} size={56} /><b>{c.public_name}</b>
-      <small>@{c.handle} · {c.platform === "youtube" ? "YouTube" : c.platform === "tiktok" ? "TikTok" : "TUBETOP"}</small>
+      <small>@{c.handle} · {c.platform === "youtube" ? "YouTube" : c.platform === "tiktok" ? "TikTok" : "TUBETOP"} · {c.country_code ? names[c.country_code] ?? c.country_code : "Monde"}</small>
       {c.official_subscriber_count != null && <small>{fmt(c.official_subscriber_count)} abonnés {c.platform === "youtube" ? "YouTube" : "TikTok"} (officiel)</small>}
       <small className="tt-badge">{LISTING_LABEL[c.listing_status]}</small>
       <Link className="tt-btn" href={`/creator?h=${encodeURIComponent(c.handle)}`}>Voir le profil</Link></div>
@@ -112,13 +112,14 @@ export function TubeStyle() {
 }
 
 export function AdminNav({ active }: { active: string }) {
-  const items: [string, string][] = [["/admin", "Vue d’ensemble"], ["/admin/contenu", "Contenu"], ["/admin/couronnes", "Couronnes et paiements"]];
+  const items: [string, string][] = [["/admin", "Vue d’ensemble"], ["/admin/challenges", "Challenges"], ["/admin/contenu", "Contenu"], ["/admin/couronnes", "Couronnes et paiements"]];
   return <nav className="tt-adnav">{items.map(([h, l]) => <Link key={h} href={h} className={"tt-chip" + (active === h ? " on" : "")}>{l}</Link>)}</nav>;
 }
 
 export function Shell({ children }: { children: React.ReactNode }) {
   return <div className="tt"><TubeStyle />
     <div className="tt-top"><Link href="/" className="tt-logo">TUBE<b>TOP</b></Link><span style={{ flex: 1 }} />
+      <Link className="tt-btn" href="/challenge">Challenges</Link>
       <Link className="tt-btn" href="/dashboard/contenus">Espace créateur</Link></div>
     {children}
     <p className="tt-foot">Contenus référencés depuis les interfaces officielles de YouTube et TikTok, avec leurs lecteurs officiels. Chaque contenu appartient à son créateur ; un référencement n’est pas un partenariat. Les abonnés affichés sont ceux de la plateforme d’origine.</p>

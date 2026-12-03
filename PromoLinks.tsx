@@ -21,7 +21,7 @@ export default function PromoLinks({ creatorId }: { creatorId: string }) {
           // vrai lien <a> : fonctionne sans JavaScript, ouvre dans un nouvel onglet, marqué « sponsored »
           <a key={l.id} className="tt-pl-link" href={l.url} target="_blank" rel="sponsored nofollow noopener noreferrer"
              onClick={() => { supabase.rpc("tubetop_track_link_click", { p_link_id: l.id, p_session: sessionId() ?? null }).then(() => {}); }}>
-            <span><b>{l.label}</b><small>{host(l.url)} ↗</small></span>
+            <span><b>{l.label}</b><small>{host(l.url)}</small></span>
             <span className="tt-tag">LIEN PROMO · {KIND[l.kind] ?? "Lien"}</span>
           </a>
         ))}

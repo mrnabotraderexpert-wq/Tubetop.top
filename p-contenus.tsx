@@ -25,6 +25,8 @@ const ERR: Record<string, string> = {
   choose_king_or_queen: "Choisissez d’abord Roi ou Reine ci-dessus.",
   country_required: "Renseignez d’abord le pays de votre profil.",
   reference_too_short: "Référence trop courte : collez la référence complète de votre paiement.",
+  maya_not_configured: "Le paiement automatique n’est pas encore ouvert. Réessayez plus tard.",
+  mali_only: "La couronne est réservée aux créateurs du Mali.",
   bad_address: "Adresse de réception invalide : vérifiez-la.",
   already_approved: "Votre participation de cette semaine est déjà validée.",
 };
@@ -56,9 +58,9 @@ export default function MesContenus() {
   const [uid, setUid] = useState<string | null | undefined>(undefined);
   const [cr, setCr] = useState<Cr | null | undefined>(undefined);
   const [vids, setVids] = useState<V[]>([]); const [countries, setCountries] = useState<{ code: string; name_fr: string }[]>([]);
-  const [crown, setCrown] = useState(""); const [handle, setHandle] = useState(""); const [name, setName] = useState(""); const [bio, setBio] = useState(""); const [cc, setCc] = useState("");
+  const [crown, setCrown] = useState(""); const [handle, setHandle] = useState(""); const [name, setName] = useState(""); const [bio, setBio] = useState(""); const [cc, setCc] = useState("ML");
   const [link, setLink] = useState(""); const [title, setTitle] = useState("");
-  const [pay, setPay] = useState<any>(null); const [addr, setAddr] = useState(""); const [gains, setGains] = useState<any[]>([]); const [ref, setRef] = useState("");
+  const [pay, setPay] = useState<any>(null); const [payUrl, setPayUrl] = useState(""); const [addr, setAddr] = useState(""); const [gains, setGains] = useState<any[]>([]); const [ref, setRef] = useState("");
   const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -124,6 +126,23 @@ export default function MesContenus() {
     const { error } = await supabase.from("creator_profiles").update({ crown_category: v || null }).eq("id", cr.id);
     if (error) setMsg(explain(error.message)); else load();
   }
+  async function fnError(error: any): Promise<string> {
+    try { const j = await error.context.json(); return explain(String(j.error ?? error.message)); } catch { return explain(String(error?.message ?? error)); }
+  }
+  async function payMaya() {
+    setBusy(true); setMsg("");
+    const { data, error } = await supabase.functions.invoke("crown-maya", { body: { action: "create", address: addr.trim() } });
+    setBusy(false);
+    if (error) return setMsg(await fnError(error));
+    if (data?.status === "approved") { setMsg("Participation déjà validée."); return load(); }
+    if (data?.pay_url) { setPayUrl(data.pay_url); setMsg("Ouvrez la page de paiement, payez 1 000 FCFA, puis revenez ici : la validation est automatique."); }
+    load();
+  }
+  useEffect(() => {
+    if (!payUrl && pay?.entry_status !== "pending") return;
+    const t = setInterval(async () => { await supabase.functions.invoke("crown-maya", { body: { action: "sync" } }); load(); }, 6000);
+    return () => clearInterval(t);
+  }, [payUrl, pay?.entry_status, load]);
   async function requestEntry() {
     setBusy(true); setMsg("");
     const a = addr.trim();
@@ -160,7 +179,7 @@ export default function MesContenus() {
         <input placeholder="Nom d’utilisateur (ex. mon-nom)" maxLength={30} value={handle} onChange={(e) => setHandle(e.target.value)} />
         <input placeholder="Nom public" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
         <select value={cc} onChange={(e) => setCc(e.target.value)}><option value="">Pays (facultatif)</option>{countries.map((c) => <option key={c.code} value={c.code}>{c.name_fr}</option>)}</select>
-        <select value={crown} onChange={(e) => setCrown(e.target.value)}><option value="">Concours Roi / Reine de la semaine : ne pas participer</option><option value="king">Je participe comme Roi 👑</option><option value="queen">Je participe comme Reine 👑</option></select>
+        {cc === "ML" && <select value={crown} onChange={(e) => setCrown(e.target.value)}><option value="">Concours Roi / Reine de la semaine : ne pas participer</option><option value="king">Je participe comme Roi</option><option value="queen">Je participe comme Reine</option></select>}
         <textarea placeholder="Présentation (facultatif, 1000 caractères max)" maxLength={1000} rows={3} value={bio} onChange={(e) => setBio(e.target.value)} />
         <button className="tt-btn red" disabled={busy} onClick={createProfile}>Créer mon profil</button>
         <p className="tt-msg" style={{ margin: 0 }}>{msg}</p></div></div>
@@ -170,29 +189,30 @@ export default function MesContenus() {
     <Shell><h2>Mes contenus — {cr.public_name}</h2>
       <p><Link className="tt-btn" href={`/creator?h=${encodeURIComponent(cr.handle)}`}>Voir mon profil public</Link>{" "}
         <Link className="tt-btn" href="/dashboard/links">Mes liens promo</Link></p>
+      {cr.country_code === "ML" ? <>
       <div className="tt-box"><div className="tt-form">
-        <b>Roi / Reine de la semaine 👑</b>
+        <b>Roi / Reine de la semaine</b>
         <select value={cr.crown_category ?? ""} onChange={(e) => setCrownCat(e.target.value)}>
           <option value="">Ne pas participer</option><option value="king">Participer comme Roi</option><option value="queen">Participer comme Reine</option></select>
         <small style={{ color: "var(--mut)" }}>Le créateur le plus actif de la semaine (vues, j’aime, partages) dans chaque catégorie et chaque pays reçoit la couronne automatiquement.</small>
       </div></div>
-      {gains.length > 0 && <div className="tt-box"><b>Mes gains 👑</b>{gains.map((g, i) => <div key={i} style={{ fontSize: 13 }}>Semaine du {g.week_start} · {g.crown === "king" ? "Roi" : "Reine"} · {g.amount} {g.currency} · {g.status === "paid" ? "payé ✅" : "à payer"}</div>)}</div>}
-      {cr.crown_category && pay && <div className="tt-box"><div className="tt-form">
-        <b>Participation de la semaine 👑</b>
+      </> : <div className="tt-box"><small style={{ color: "var(--mut)" }}>La couronne est réservée aux créateurs du Mali. Votre profil est enregistré pour un autre pays.</small></div>}
+      {gains.length > 0 && <div className="tt-box"><b>Mes gains</b>{gains.map((g, i) => <div key={i} style={{ fontSize: 13 }}>Semaine du {g.week_start} · {g.crown === "king" ? "Roi" : "Reine"} · {g.amount} {g.currency} · {g.status === "paid" ? "payé" : "à payer"}</div>)}</div>}
+      {cr.country_code === "ML" && cr.crown_category && pay && <div className="tt-box"><div className="tt-form">
+        <b>Participation de la semaine</b>
         {pay.entry_status === "approved"
           ? <span className="tt-st approved">Participation validée pour cette semaine</span>
           : <>
-            <p style={{ margin: 0 }}>Montant : <b>{pay.currency === "XOF" ? "1 000 FCFA (Mobile Money)" : "2 USDT (réseau TRC20)"}</b></p>
-            {pay.instructions
-              ? <p style={{ margin: 0, wordBreak: "break-all" }}>{pay.currency === "XOF" ? "Payer au : " : "Adresse USDT TRC20 : "}<b>{pay.instructions}</b></p>
-              : <p className="tt-msg" style={{ margin: 0 }}>Le paiement pour votre pays n’est pas encore ouvert. Revenez bientôt.</p>}
-            {pay.currency !== "XOF" && <small style={{ color: "var(--mut)" }}>Envoyez uniquement des USDT sur le réseau TRC20 (Tron). Un autre réseau ou une autre monnaie sera perdu.</small>}
-            {pay.entry_status === "pending" && <span className="tt-st pending">En attente de vérification</span>}
+            <p style={{ margin: 0 }}>Montant : <b>1 000 FCFA (Orange Money ou Moov Money)</b></p>
+            <input placeholder="Votre numéro Mobile Money pour recevoir vos gains" value={addr} onChange={(e) => setAddr(e.target.value)} />
+            <button className="tt-btn red" disabled={busy} onClick={payMaya}>{busy ? "Préparation…" : "Payer 1 000 FCFA avec Maya-Pay"}</button>
+            {payUrl && <a className="tt-btn" href={payUrl} target="_blank" rel="noopener noreferrer">Ouvrir la page de paiement</a>}
+            {pay.entry_status === "pending" && <span className="tt-st pending">En attente de la confirmation du paiement</span>}
             {pay.entry_status === "rejected" && <span className="tt-st rejected">Refusée{pay.rejection_reason ? ` : ${pay.rejection_reason}` : ""}</span>}
-            {pay.instructions && <>
-              <input placeholder={pay.currency === "XOF" ? "Votre numéro Mobile Money pour recevoir vos gains" : "Votre adresse USDT TRC20 pour recevoir vos gains"} value={addr} onChange={(e) => setAddr(e.target.value)} />
-              <input placeholder={pay.currency === "XOF" ? "Référence de la transaction Mobile Money" : "Hash de la transaction (TXID)"} value={ref} onChange={(e) => setRef(e.target.value)} />
-              <button className="tt-btn red" disabled={busy} onClick={requestEntry}>J’ai payé</button></>}
+            {pay.instructions && <details><summary style={{ cursor: "pointer" }}>Paiement manuel</summary>
+              <p style={{ wordBreak: "break-all" }}>Payer au : <b>{pay.instructions}</b></p>
+              <input placeholder="Référence de la transaction Mobile Money" value={ref} onChange={(e) => setRef(e.target.value)} />
+              <button className="tt-btn" disabled={busy} onClick={requestEntry}>J’ai payé (manuel)</button></details>}
           </>}
         <small style={{ color: "var(--mut)" }}>La participation vaut pour la semaine en cours (lundi à dimanche) et se renouvelle chaque semaine. 70 % des participations de votre pays sont reversés aux gagnants (Roi et Reine), 30 % à la plateforme. Les gains sont payés manuellement à l’adresse indiquée.</small>
       </div></div>}

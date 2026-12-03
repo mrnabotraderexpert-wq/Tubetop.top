@@ -58,7 +58,7 @@ export default function CreatorLinks() {
   return (
     <Shell>
       <h2>Mes liens promo — {creator.public_name}</h2>
-      <p><Link className="tt-btn" href="/dashboard/contenus">← Mes contenus</Link></p>
+      <p><Link className="tt-btn" href="/dashboard/contenus">Mes contenus</Link></p>
       <div className="tt-box"><div className="tt-form">
         <input placeholder="Texte du bouton (ex. Ma boutique)" maxLength={40} value={label} onChange={(e) => setLabel(e.target.value)} />
         <input placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} />

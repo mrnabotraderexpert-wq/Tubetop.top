@@ -1,0 +1,155 @@
+"use client";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { supabase } from "@/lib/supabase";
+import { Shell, Avatar, fmt } from "@/components/ui";
+
+type Row = Record<string, any>;
+const ERR: Record<string, string> = {
+  challenge_closed: "Ce challenge n’est pas ouvert en ce moment.",
+  bad_video: "Choisissez une de vos vidéos actives.",
+  already_joined: "Vous participez déjà à ce challenge.",
+  video_used: "Cette vidéo participe déjà à un challenge.",
+  reference_required: "Saisissez la référence de votre paiement (6 caractères minimum).",
+  no_creator_profile: "Créez d’abord votre profil créateur.",
+  login_required: "Connectez-vous d’abord.",
+  consent_required: "Cochez la case de certification avant de continuer.",
+  mali_only: "Ce challenge est réservé aux créateurs du Mali.",
+  payment_required: "Ce challenge est payant : utilisez le bouton de paiement.",
+  bad_address: "Numéro de réception invalide (8 caractères minimum).",
+  maya_not_configured: "Le paiement automatique n’est pas encore ouvert. Réessayez plus tard.",
+  free_challenge: "Ce challenge est gratuit.",
+};
+const explain = (m: string) => Object.entries(ERR).find(([k]) => m.includes(k))?.[1] ?? m;
+function useNow() { const [n, setN] = useState(Date.now()); useEffect(() => { const t = setInterval(() => setN(Date.now()), 1000); return () => clearInterval(t); }, []); return n; }
+function remain(end: string, now: number) { const s = Math.max(0, Math.floor((new Date(end).getTime() - now) / 1000)); return { d: Math.floor(s / 86400), h: Math.floor((s % 86400) / 3600), m: Math.floor((s % 3600) / 60), s: s % 60, done: s === 0 }; }
+const fee = (n: number) => (n > 0 ? `${n.toLocaleString("fr-FR")} FCFA` : "Gratuit");
+
+function Inner() {
+  const wanted = useSearchParams().get("id");
+  const now = useNow();
+  const [list, setList] = useState<Row[] | undefined>(undefined); const [rank, setRank] = useState<Row[]>([]);
+  const [uid, setUid] = useState<string | null>(null); const [vids, setVids] = useState<Row[]>([]); const [mine, setMine] = useState<Row | null>(null);
+  const [pool, setPool] = useState<Row | null>(null); const [addr, setAddr] = useState(""); const [consent, setConsent] = useState(false); const [payUrl, setPayUrl] = useState(""); const [cc, setCc] = useState<string | null>(null); const [gains, setGains] = useState<Row[]>([]);
+  const [vid, setVid] = useState(""); const [ref, setRef] = useState(""); const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
+
+  const c = list?.find((x) => x.id === wanted) ?? list?.find((x) => x.status === "active") ?? list?.[0];
+
+  const load = useCallback(async () => {
+    const { data } = await supabase.from("challenges").select("*").in("status", ["active", "closed"]).order("starts_at", { ascending: false });
+    setList((data ?? []) as Row[]);
+  }, []);
+  useEffect(() => { supabase.rpc("tubetop_finalize_due_challenges").then(() => load()); }, [load]);
+
+  const loadChallenge = useCallback(async () => {
+    if (!c) return;
+    const { data: r } = await supabase.rpc("tubetop_challenge_ranking", { p_challenge: c.id }); setRank((r ?? []) as Row[]);
+    const { data: pl } = await supabase.rpc("tubetop_challenge_pool", { p_challenge: c.id }); setPool(Array.isArray(pl) ? (pl[0] as Row) ?? null : (pl as Row | null));
+    const { data: s } = await supabase.auth.getSession(); const u = s.session?.user.id ?? null; setUid(u);
+    if (!u) return;
+    const { data: e } = await supabase.from("challenge_entries").select("status").eq("challenge_id", c.id).eq("user_id", u).maybeSingle(); setMine(e as Row | null);
+    const { data: g } = await supabase.from("challenge_payouts").select("rank,amount,status").eq("challenge_id", c.id).eq("user_id", u); setGains((g ?? []) as Row[]);
+    const { data: cr } = await supabase.from("creator_profiles").select("id,country_code").eq("user_id", u).maybeSingle(); setCc(cr?.country_code ?? null);
+    if (cr) { const { data: v } = await supabase.from("videos").select("id,title").eq("creator_id", cr.id).eq("status", "active").order("created_at", { ascending: false }); setVids((v ?? []) as Row[]); }
+  }, [c?.id]);
+  useEffect(() => { loadChallenge(); const t = setInterval(loadChallenge, 30000); return () => clearInterval(t); }, [loadChallenge]);
+
+  async function fnError(error: any): Promise<string> {
+    try { const j = await error.context.json(); return explain(String(j.error ?? error.message)); } catch { return explain(String(error?.message ?? error)); }
+  }
+  async function join() {
+    if (!c || !vid) return setMsg("Choisissez une vidéo.");
+    if (!consent) return setMsg(ERR.consent_required);
+    setBusy(true); setMsg("");
+    if (c.entry_fee > 0) {
+      const { data, error } = await supabase.functions.invoke("crown-maya", { body: { action: "challenge_create", challenge_id: c.id, video_id: vid, address: addr.trim(), consent: true } });
+      setBusy(false);
+      if (error) return setMsg(await fnError(error));
+      if (data?.pay_url) { setPayUrl(data.pay_url); setMsg("Ouvrez la page de paiement, payez, puis revenez ici : votre participation sera validée automatiquement."); }
+      return loadChallenge();
+    }
+    const { error } = await supabase.rpc("tubetop_join_challenge", { p_challenge: c.id, p_video: vid, p_address: addr.trim(), p_consent: true });
+    setBusy(false);
+    if (error) return setMsg(explain(error.message));
+    setMsg("Participation enregistrée. Bonne chance."); loadChallenge();
+  }
+  useEffect(() => {
+    if (!(mine && mine.status === "pending") && !payUrl) return;
+    const t = setInterval(async () => { await supabase.functions.invoke("crown-maya", { body: { action: "sync" } }); loadChallenge(); }, 6000);
+    return () => clearInterval(t);
+  }, [mine?.status, payUrl, loadChallenge]);
+
+  if (list === undefined) return <Shell><p className="tt-msg">Chargement…</p></Shell>;
+  if (!c) return <Shell><h2>Challenges</h2><p className="tt-msg">Aucun challenge pour le moment. Revenez bientôt.</p></Shell>;
+  const t = remain(c.ends_at, now); const open = c.status === "active" && !t.done && new Date(c.starts_at).getTime() <= now;
+  const max = Math.max(1, ...rank.map((r) => Number(r.score)));
+  const podium = rank.slice(0, 3);
+  return (
+    <Shell>
+      <div className="tt-box ch-hero">
+        <span className="ch-tag">{c.status === "closed" || t.done ? "CHALLENGE TERMINÉ" : "CHALLENGE EN COURS"}</span>
+        <h1 style={{ margin: "8px 0", fontSize: 26 }}>{c.title}</h1>
+        {c.description && <p style={{ color: "#dfe3ee", whiteSpace: "pre-line" }}>{c.description}</p>}
+        <p style={{ margin: "6px 0" }}>Participation : <b>{fee(c.entry_fee)}</b>{c.prize_text ? <> · Récompense : <b>{c.prize_text}</b></> : null}</p>
+        {open && <div className="ch-cd">{([["j", t.d], ["h", t.h], ["min", t.m], ["s", t.s]] as [string, number][]).map(([l, n]) => <div key={l}><b>{String(n).padStart(2, "0")}</b><span>{l}</span></div>)}</div>}
+      </div>
+
+      <div className="tt-box" style={{ borderColor: "rgba(245,197,66,.5)" }}>
+        <span className="crown-tag">CAGNOTTE PUBLIQUE</span>
+        <div style={{ fontSize: 32, fontWeight: 800, margin: "8px 0 2px" }}>{Number(pool?.pool_total ?? 0).toLocaleString("fr-FR")} FCFA</div>
+        <small style={{ color: "var(--mut)" }}>{Number(pool?.participants ?? 0)} participant(s) validé(s). {c.entry_fee > 0 ? "70 % des participations alimentent la cagnotte, 30 % servent à l’entretien de la plateforme." : "Participation gratuite."}{Number(pool?.sponsor_amount ?? 0) > 0 ? ` Cagnotte sponsorisée${c.sponsor_name ? " par " + c.sponsor_name : ""} : ${Number(pool?.sponsor_amount).toLocaleString("fr-FR")} FCFA ajoutés.` : ""} Répartition entre les trois premiers : 50 %, 30 % et 20 %.</small>
+      </div>
+      {open && (
+        <div className="tt-box"><div className="tt-form">
+          <b>Participer avec une vidéo</b>
+          {!uid ? <Link className="tt-btn red" href="/dashboard/contenus">Se connecter pour participer</Link>
+            : cc && cc !== "ML" ? <p className="tt-msg" style={{ margin: 0 }}>Ce challenge est réservé aux créateurs du Mali.</p>
+            : mine && mine.status === "approved" ? <span className="tt-st approved">Votre participation est validée</span>
+            : mine && mine.status === "rejected" ? <span className="tt-st rejected">Participation refusée</span>
+            : vids.length === 0 ? <><p className="tt-msg" style={{ margin: 0 }}>Ajoutez d’abord une vidéo dans votre espace créateur.</p><Link className="tt-btn" href="/dashboard/contenus">Mes contenus</Link></>
+            : <>
+              {mine && mine.status === "pending" && <span className="tt-st pending">En attente de la confirmation du paiement</span>}
+              <select value={vid} onChange={(e) => setVid(e.target.value)}><option value="">Choisir ma vidéo</option>{vids.map((v) => <option key={v.id} value={v.id}>{v.title}</option>)}</select>
+              <input placeholder="Votre numéro Mobile Money pour recevoir vos gains" value={addr} onChange={(e) => setAddr(e.target.value)} />
+              <label style={{ flexDirection: "row", alignItems: "flex-start", gap: 10, fontSize: 13, color: "#dfe3ee" }}>
+                <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} style={{ marginTop: 3 }} />
+                <span>Je certifie être le propriétaire de cette vidéo. J’accepte que la propriété soit vérifiée avant tout versement de gains si je remporte la couronne.</span>
+              </label>
+              <button className="tt-btn red" disabled={busy} onClick={join}>{busy ? "Envoi…" : c.entry_fee > 0 ? `Payer ${Number(c.entry_fee).toLocaleString("fr-FR")} FCFA avec Maya-Pay` : "Participer gratuitement"}</button>
+              {payUrl && <a className="tt-btn" href={payUrl} target="_blank" rel="noopener noreferrer">Ouvrir la page de paiement</a>}
+            </>}
+          {msg && <p className="tt-msg" style={{ margin: 0 }}>{msg}</p>}
+        </div></div>
+      )}
+      {gains.length > 0 && <div className="tt-box"><b>Mes gains</b>{gains.map((g) => <div key={g.rank} style={{ fontSize: 13, marginTop: 6 }}>Place {g.rank} : {Number(g.amount).toLocaleString("fr-FR")} FCFA. {g.status === "paid" ? "Payé." : g.status === "to_pay" ? "Propriété vérifiée, paiement en cours." : "Vérification de la propriété en cours."}</div>)}</div>}
+
+      <h2>Classement</h2>
+      {rank.length === 0 && <p className="tt-msg">Aucun participant validé pour le moment.</p>}
+      {podium.length > 0 && <div className="tt-cr">{podium.map((r) => (
+        <Link key={r.video_id} href={`/video?id=${r.video_id}`} className="crown-card" style={{ borderColor: r.rank === 1 ? "#f5c542" : r.rank === 2 ? "#cfd6e4" : "#c98a52" }}>
+          <Avatar c={{ avatar_url: r.avatar_url, public_name: r.public_name } as any} size={52} />
+          <div style={{ minWidth: 0 }}><span className="crown-tag">{r.rank === 1 ? "1ER" : r.rank === 2 ? "2E" : "3E"}</span>
+            <div style={{ fontWeight: 800, margin: "4px 0 2px" }}>{r.public_name}</div>
+            <small style={{ color: "var(--mut)" }}>{fmt(r.score)} pts · {fmt(r.views)} vues · {fmt(r.likes)} j’aime · {fmt(r.shares)} partages</small></div>
+        </Link>))}</div>}
+      <div className="tt-box">{rank.slice(3).map((r) => (
+        <Link key={r.video_id} className="rk-row" href={`/video?id=${r.video_id}`} style={{ textDecoration: "none", color: "inherit" }}>
+          <span className="rk-n">{r.rank}</span>
+          <Avatar c={{ avatar_url: r.avatar_url, public_name: r.public_name } as any} size={34} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><b style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.public_name}</b><b style={{ color: "#f5c542" }}>{fmt(r.score)} pts</b></div>
+            <small style={{ color: "var(--mut)" }}>{fmt(r.views)} vues · {fmt(r.likes)} j’aime · {fmt(r.shares)} partages</small>
+            <div className="rk-bar"><i style={{ width: `${Math.max(4, (Number(r.score) / max) * 100)}%` }} /></div>
+          </div></Link>))}
+        {rank.length <= 3 && rank.length > 0 && <p className="tt-msg" style={{ margin: 0 }}>Les autres participants apparaîtront ici.</p>}
+        <small style={{ color: "var(--mut)" }}>Points : 1 par vue, 3 par j’aime, 5 par partage, comptés sur TUBETOP pendant la durée du challenge.</small>
+      </div>
+
+      {list.length > 1 && <><h2>Autres challenges</h2><div className="tt-box">{list.filter((x) => x.id !== c.id).map((x) => (
+        <Link key={x.id} href={`/challenge?id=${x.id}`} className="rk-row" style={{ textDecoration: "none", color: "inherit" }}><b style={{ flex: 1 }}>{x.title}</b><span className={"tt-st " + (x.status === "active" ? "approved" : "pending")}>{x.status === "active" ? "En cours" : "Terminé"}</span></Link>))}</div></>}
+    </Shell>
+  );
+}
+
+export default function ChallengePage() { return <Suspense fallback={null}><Inner /></Suspense>; }
