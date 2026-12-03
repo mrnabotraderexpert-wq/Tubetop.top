@@ -105,10 +105,11 @@ function Inner() {
         {open && <div className="ch-cd">{([["j", t.d], ["h", t.h], ["min", t.m], ["s", t.s]] as [string, number][]).map(([l, n]) => <div key={l}><b>{String(n).padStart(2, "0")}</b><span>{l}</span></div>)}</div>}
       </div>
 
+      <p style={{ margin: "8px 0" }}><a href="/lancer-un-defi/">Lancer mon propre défi</a> · <a href="/sponsoriser/">Sponsoriser un défi</a></p>
       <div className="tt-box" style={{ borderColor: "rgba(245,197,66,.5)" }}>
         <span className="crown-tag">CAGNOTTE PUBLIQUE</span>
         <div style={{ fontSize: 32, fontWeight: 800, margin: "8px 0 2px" }}>{Number(pool?.pool_total ?? 0).toLocaleString("fr-FR")} FCFA</div>
-        <small style={{ color: "var(--mut)" }}>{Number(pool?.participants ?? 0)} participant(s) validé(s). {c.entry_fee > 0 ? "70 % des participations alimentent la cagnotte, 30 % servent à l’entretien de la plateforme." : "Participation gratuite."}{Number(pool?.sponsor_amount ?? 0) > 0 ? ` Cagnotte sponsorisée${c.sponsor_name ? " par " + c.sponsor_name : ""} : ${Number(pool?.sponsor_amount).toLocaleString("fr-FR")} FCFA ajoutés.` : ""} Répartition entre les trois premiers : 50 %, 30 % et 20 %.</small>
+        <small style={{ color: "var(--mut)" }}>{Number(pool?.participants ?? 0)} participant(s) validé(s). {c.entry_fee > 0 ? (c.creator_user_id ? "50 % des participations alimentent la cagnotte, 20 % reviennent au créateur du défi, 30 % servent à l’entretien de la plateforme." : "70 % des participations alimentent la cagnotte, 30 % servent à l’entretien de la plateforme.") : "Participation gratuite."}{Number(pool?.sponsor_amount ?? 0) > 0 ? ` Cagnotte sponsorisée${c.sponsor_name ? " par " + c.sponsor_name : ""} : ${Number(pool?.sponsor_amount).toLocaleString("fr-FR")} FCFA ajoutés.` : ""} Répartition entre les trois premiers : 50 %, 30 % et 20 %.</small>
       </div>
       {open && (
         <div className="tt-box"><div className="tt-form">

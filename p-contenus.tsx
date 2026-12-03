@@ -1,5 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import TikTokLogin from "@/components/TikTokLogin";
+import TikTokVideos from "@/components/TikTokVideos";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { Shell } from "@/components/ui";
@@ -182,6 +184,7 @@ export default function MesContenus() {
         <input type="password" placeholder="Mot de passe" value={pwd} onChange={(e) => setPwd(e.target.value)} />
         <button className="tt-btn red" onClick={login}>Connexion</button>
         <button className="tt-btn" onClick={signup}>Créer un compte</button>
+        <TikTokLogin />
         <p className="tt-msg" style={{ margin: 0 }}>{msg}</p></div></div></Shell>
   );
   if (cr === undefined) return <Shell><p className="tt-msg">Chargement…</p></Shell>;
@@ -228,6 +231,7 @@ export default function MesContenus() {
           </>}
         <small style={{ color: "var(--mut)" }}>La participation vaut pour la semaine en cours (lundi à dimanche) et se renouvelle chaque semaine. 70 % des participations de votre pays sont reversés aux gagnants (Roi et Reine), 30 % à la plateforme. Les gains sont payés manuellement à l’adresse indiquée.</small>
       </div></div>}
+      <TikTokVideos />
       <div className="tt-box"><div className="tt-form">
         <b>Ajouter une vidéo</b>
         <input placeholder="Lien YouTube ou TikTok (https://…)" value={link} onChange={(e) => setLink(e.target.value)} />

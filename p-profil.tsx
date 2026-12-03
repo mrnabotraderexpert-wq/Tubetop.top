@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import TikTokLogin from "@/components/TikTokLogin";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { Shell, Avatar } from "@/components/ui";
@@ -92,6 +93,7 @@ export default function Profil() {
         <input type="password" placeholder="Mot de passe" autoComplete="current-password" value={pwd} onChange={(e) => setPwd(e.target.value)} />
         <button className="tt-btn red" onClick={login}>Connexion</button>
         <button className="tt-btn" onClick={signup}>Créer un compte</button>
+        <TikTokLogin />
         <p className="tt-msg" style={{ margin: 0 }}>{msg}</p></div></div></Shell>
   );
 

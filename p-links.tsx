@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 import { Shell } from "@/components/ui";
+import TikTokLogin from "@/components/TikTokLogin";
 
 type L = { id: string; label: string; url: string; kind: string; status: "pending" | "approved" | "rejected"; rejection_reason: string | null };
 const STATUS: Record<string, string> = { pending: "En attente de vérification", approved: "Publié", rejected: "Refusé" };
@@ -52,7 +53,7 @@ export default function CreatorLinks() {
   if (!uid) return <Shell><h2>Espace créateur</h2><div className="tt-form">
     <input type="email" placeholder="E-mail" value={email} onChange={(e) => setEmail(e.target.value)} />
     <input type="password" placeholder="Mot de passe" value={pwd} onChange={(e) => setPwd(e.target.value)} />
-    <button className="tt-btn red" onClick={login}>Connexion</button><button className="tt-btn" style={{ marginTop: 8 }} onClick={signup}>Créer un compte</button><p className="tt-msg">{msg}</p></div></Shell>;
+    <button className="tt-btn red" onClick={login}>Connexion</button><button className="tt-btn" style={{ marginTop: 8 }} onClick={signup}>Créer un compte</button><div style={{ marginTop: 8 }}><TikTokLogin /></div><p className="tt-msg">{msg}</p></div></Shell>;
   if (!creator) return <Shell><h2>Mes liens promo</h2><p className="tt-msg">Aucun profil créateur n’est rattaché à votre compte. Créez d’abord votre profil créateur.</p><p><Link className="tt-btn red" href="/dashboard/contenus">Créer mon profil</Link></p></Shell>;
 
   return (

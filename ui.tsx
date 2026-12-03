@@ -136,7 +136,7 @@ function BottomNav() {
 }
 
 export function AdminNav({ active }: { active: string }) {
-  const items: [string, string][] = [["/admin", "Vue d’ensemble"], ["/admin/challenges", "Challenges"], ["/admin/contenu", "Contenu"], ["/admin/couronnes", "Couronnes et paiements"]];
+  const items: [string, string][] = [["/admin", "Vue d’ensemble"], ["/admin/challenges", "Challenges"], ["/admin/contenu", "Contenu"], ["/admin/couronnes", "Couronnes et paiements"], ["/admin/demandes", "Demandes"]];
   return <nav className="tt-adnav">{items.map(([h, l]) => <Link key={h} href={h} className={"tt-chip" + (active === h ? " on" : "")}>{l}</Link>)}</nav>;
 }
 
@@ -146,6 +146,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <TopBar />
     <main className="tt-main">{children}
       <p className="tt-foot">Contenus référencés depuis les interfaces officielles de YouTube et TikTok, avec leurs lecteurs officiels. Chaque contenu appartient à son créateur ; un référencement n’est pas un partenariat. Les abonnés affichés sont ceux de la plateforme d’origine.</p>
+      <p className="tt-foot"><a href="/confidentialite/">Politique de confidentialité</a> · <a href="/conditions/">Conditions d’utilisation</a> · <a href="/lancer-un-defi/">Lancer un défi</a> · <a href="/sponsoriser/">Sponsoriser</a></p>
     </main>
     <BottomNav />
   </div>;
