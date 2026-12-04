@@ -49,7 +49,7 @@ function VideoInner() {
           : <div className="tt-th" style={{ aspectRatio: yt ? "16/9" : "9/16", maxHeight: "70vh", maxWidth: yt ? undefined : 360, margin: "0 auto", borderRadius: 14, overflow: "hidden" }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {v.thumbnail_url && <img src={v.thumbnail_url} alt="" />}
-              <button className="tt-btn red" style={{ position: "relative" }} onClick={() => { setPlay(true); track("embedded_play", v.creator_id, v.id); setV((p) => p ? { ...p, views: (p.views ?? 0) + 1 } : p); }}>Lire dans le lecteur officiel</button>
+              <button className="tt-btn red" style={{ position: "relative", zIndex: 2 }} onClick={() => { setPlay(true); track("embedded_play", v.creator_id, v.id); setV((p) => p ? { ...p, views: (p.views ?? 0) + 1 } : p); }}>Lire dans le lecteur officiel</button>
             </div>}
         <h1 style={{ fontSize: 22, margin: "14px 0 6px" }}>{v.title}</h1>
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
