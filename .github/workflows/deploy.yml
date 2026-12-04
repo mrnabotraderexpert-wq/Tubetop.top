@@ -1,15 +1,19 @@
-name: Deploy to GitHub Pages
+name: Deploy TUBETOP sur GitHub Pages
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
+
 permissions:
   contents: read
   pages: write
   id-token: write
+
 concurrency:
   group: pages
   cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,12 +25,13 @@ jobs:
       - run: npm install
       - run: npm run build
         env:
-          NEXT_PUBLIC_SUPABASE_URL: https://acuidfcrvyqrnwsessvl.supabase.co
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_3R8QzjtI90gSq4Zd2KZdNg_caB_BrWK
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
       - run: touch out/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
           path: out
+
   deploy:
     needs: build
     runs-on: ubuntu-latest
