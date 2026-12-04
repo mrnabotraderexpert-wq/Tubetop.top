@@ -74,7 +74,7 @@ function VideoInner() {
           {note && <span className="tt-msg" style={{ margin: 0 }}>{note}</span>}
         </div>
         {c && <PromoLinks creatorId={c.id} />}
-        <p style={{ color: "var(--mut)", fontSize: 12 }}>Un problème avec ce contenu ? <a style={{ textDecoration: "underline" }} href={`mailto:contact@tubetop.app?subject=Signalement%20${v.id}`}>Signaler ou demander un retrait</a>.</p>
+        <p style={{ color: "var(--mut)", fontSize: 12 }}>Un problème avec ce contenu ? <a style={{ textDecoration: "underline" }} href={`mailto:techmalibko@gmail.com?subject=Signalement%20${v.id}`}>Signaler ou demander un retrait</a>.</p>
       </div>
     </Shell>
   );

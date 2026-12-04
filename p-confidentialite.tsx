@@ -16,7 +16,7 @@ export default function Confidentialite() {
         <h3>Jetons d’accès TikTok</h3>
         <p>Les jetons d’accès fournis par TikTok sont conservés côté serveur, ne sont jamais visibles dans votre navigateur et ne sont utilisés que pour lire vos vidéos et statistiques. Vous pouvez à tout moment cliquer sur « Retirer l’accès TikTok » dans Mes contenus : l’accès est alors révoqué auprès de TikTok et vos jetons et statistiques synchronisées sont supprimés.</p>
         <h3>Vos droits</h3>
-        <p>Vous pouvez demander l’accès, la correction ou la suppression de vos données à tout moment, et retirer l’accès de TUBETOP depuis les paramètres de votre compte TikTok (Sécurité et autorisations). Contact : <b>contact@tubetop.app</b></p>
+        <p>Vous pouvez demander l’accès, la correction ou la suppression de vos données à tout moment, et retirer l’accès de TUBETOP depuis les paramètres de votre compte TikTok (Sécurité et autorisations). Contact : <b>techmalibko@gmail.com</b></p>
       </div>
     </Shell>
   );

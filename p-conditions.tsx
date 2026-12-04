@@ -17,7 +17,7 @@ export default function Conditions() {
         <h3>Défis lancés par des créateurs et sponsoring</h3>
         <p>Un créateur peut lancer un défi après paiement de frais de lancement : les frais de participation sont alors répartis à 50 % dans la cagnotte, 20 % au créateur du défi et 30 % à la plateforme. Toute personne connectée peut sponsoriser le site ou un défi en choisissant son montant ; le sponsoring est affiché après vérification du paiement.</p>
         <h3>Responsabilité et modifications</h3>
-        <p>Le service est fourni « en l’état ». Nous pouvons modifier ces conditions ; l’utilisation continue du site vaut acceptation. Contact : <b>contact@tubetop.app</b></p>
+        <p>Le service est fourni « en l’état ». Nous pouvons modifier ces conditions ; l’utilisation continue du site vaut acceptation. Contact : <b>techmalibko@gmail.com</b></p>
       </div>
     </Shell>
   );
