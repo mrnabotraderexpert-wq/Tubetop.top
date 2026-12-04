@@ -31,6 +31,8 @@ const map = {
   "maquette.html": "public/maquette.html",
   "story-poster.png": "public/stories/assets/poster.png",
   "story-logo.png": "public/stories/assets/logo.png",
+  "sitemap.xml": "public/sitemap.xml",
+  "robots.txt": "public/robots.txt",
 };
 for (const [src, dest] of Object.entries(map)) {
   if (!fs.existsSync(src)) { console.log("absent:", src); continue; }
