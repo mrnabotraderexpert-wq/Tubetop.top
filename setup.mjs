@@ -21,6 +21,7 @@ const map = {
   "p-conditions.tsx": "app/conditions/page.tsx",
   "TikTokLogin.tsx": "components/TikTokLogin.tsx",
   "TikTokVideos.tsx": "components/TikTokVideos.tsx",
+  "TikTokRemove.tsx": "components/TikTokRemove.tsx",
   "layout.tsx": "app/layout.tsx",
   "ui.tsx": "components/ui.tsx",
   "PromoLinks.tsx": "components/PromoLinks.tsx",
