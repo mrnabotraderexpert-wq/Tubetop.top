@@ -32,7 +32,7 @@ const ERR: Record<string, string> = {
   duplicate: "Ce contenu est déjà présent dans le catalogue.",
   creator_profiles_handle: "Ce nom d’utilisateur est déjà pris.",
   choose_king_or_queen: "Choisissez d’abord Roi ou Reine ci-dessus.",
-  country_required: "Renseignez d’abord le pays de votre profil.",
+  country_required: "Votre profil créateur est incomplet. Rechargez la page puis réessayez.",
   reference_too_short: "Référence trop courte : collez la référence complète de votre paiement.",
   maya_not_configured: "Le paiement automatique n’est pas encore ouvert. Réessayez plus tard.",
   mali_only: "La couronne est réservée aux créateurs du Mali.",
@@ -69,8 +69,8 @@ export default function MesContenus() {
   const [email, setEmail] = useState(""); const [pwd, setPwd] = useState("");
   const [uid, setUid] = useState<string | null | undefined>(undefined);
   const [cr, setCr] = useState<Cr | null | undefined>(undefined);
-  const [vids, setVids] = useState<V[]>([]); const [countries, setCountries] = useState<{ code: string; name_fr: string }[]>([]);
-  const [crown, setCrown] = useState(""); const [handle, setHandle] = useState(""); const [name, setName] = useState(""); const [bio, setBio] = useState(""); const [cc, setCc] = useState("ML");
+  const [vids, setVids] = useState<V[]>([]);
+  const [crown, setCrown] = useState(""); const [handle, setHandle] = useState(""); const [name, setName] = useState(""); const [bio, setBio] = useState("");
   const [link, setLink] = useState(""); const [title, setTitle] = useState("");
   const [pay, setPay] = useState<any>(null); const [payUrl, setPayUrl] = useState(""); const [addr, setAddr] = useState(""); const [gains, setGains] = useState<any[]>([]); const [ref, setRef] = useState("");
   const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
@@ -79,6 +79,7 @@ export default function MesContenus() {
     const { data: s } = await supabase.auth.getSession();
     const id = s.session?.user.id ?? null; setUid(id); if (!id) return;
     const { data: c } = await supabase.from("creator_profiles").select("id,handle,public_name,country_code,crown_category").eq("user_id", id).maybeSingle();
+    if (c && c.country_code !== "ML") { await supabase.from("creator_profiles").update({ country_code: "ML" }).eq("id", c.id); c.country_code = "ML"; }
     setCr(c as Cr | null); if (!c) return;
     const { data: v } = await supabase.from("videos").select("id,title,platform,url,status,thumbnail_url").eq("creator_id", c.id).order("created_at", { ascending: false });
     setVids((v ?? []) as V[]);
@@ -87,7 +88,7 @@ export default function MesContenus() {
     const { data: p } = await supabase.rpc("tubetop_crown_payment_info");
     setPay(Array.isArray(p) ? p[0] ?? null : p ?? null);
   }, []);
-  useEffect(() => { load(); supabase.from("countries").select("code,name_fr").order("name_fr").then(({ data }) => setCountries((data ?? []) as any)); }, [load]);
+  useEffect(() => { load(); }, [load]);
 
   async function login() { const { error } = await supabase.auth.signInWithPassword({ email, password: pwd }); if (error) setMsg(error.message); else { setMsg(""); load(); } }
   async function signup() {
@@ -104,7 +105,7 @@ export default function MesContenus() {
     if (RESERVED.includes(h)) return setMsg("Ce nom d’utilisateur est réservé.");
     if (name.trim().length < 2 || name.trim().length > 80) return setMsg("Nom public : 2 à 80 caractères.");
     setBusy(true);
-    const { error } = await supabase.from("creator_profiles").insert({ user_id: uid, handle: h, public_name: name.trim(), bio: bio.trim() || null, country_code: cc || null, crown_category: crown || null });
+    const { error } = await supabase.from("creator_profiles").insert({ user_id: uid, handle: h, public_name: name.trim(), bio: bio.trim() || null, country_code: "ML", crown_category: crown || null });
     setBusy(false);
     if (error) return setMsg(explain(error.message));
     setMsg("Profil créé."); load();
@@ -193,8 +194,7 @@ export default function MesContenus() {
       <div className="tt-box"><div className="tt-form">
         <input placeholder="Nom d’utilisateur (ex. mon-nom)" maxLength={30} value={handle} onChange={(e) => setHandle(e.target.value)} />
         <input placeholder="Nom public" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
-        <select value={cc} onChange={(e) => setCc(e.target.value)}><option value="">Pays (facultatif)</option>{countries.map((c) => <option key={c.code} value={c.code}>{c.name_fr}</option>)}</select>
-        {cc === "ML" && <select value={crown} onChange={(e) => setCrown(e.target.value)}><option value="">Concours Roi / Reine de la semaine : ne pas participer</option><option value="king">Je participe comme Roi</option><option value="queen">Je participe comme Reine</option></select>}
+        <select value={crown} onChange={(e) => setCrown(e.target.value)}><option value="">Concours Roi / Reine de la semaine : ne pas participer</option><option value="king">Je participe comme Roi</option><option value="queen">Je participe comme Reine</option></select>
         <textarea placeholder="Présentation (facultatif, 1000 caractères max)" maxLength={1000} rows={3} value={bio} onChange={(e) => setBio(e.target.value)} />
         <button className="tt-btn red" disabled={busy} onClick={createProfile}>Créer mon profil</button>
         <p className="tt-msg" style={{ margin: 0 }}>{msg}</p></div></div>
@@ -204,16 +204,16 @@ export default function MesContenus() {
     <Shell><h2>Mes contenus — {cr.public_name}</h2>
       <p><Link className="tt-btn" href={`/creator?h=${encodeURIComponent(cr.handle)}`}>Voir mon profil public</Link>{" "}
         <Link className="tt-btn" href="/dashboard/links">Mes liens promo</Link></p>
-      {cr.country_code === "ML" ? <>
+      <>
       <div className="tt-box"><div className="tt-form">
         <b>Roi / Reine de la semaine</b>
         <select value={cr.crown_category ?? ""} onChange={(e) => setCrownCat(e.target.value)}>
           <option value="">Ne pas participer</option><option value="king">Participer comme Roi</option><option value="queen">Participer comme Reine</option></select>
-        <small style={{ color: "var(--mut)" }}>Le créateur le plus actif de la semaine (vues, j’aime, partages) dans chaque catégorie et chaque pays reçoit la couronne automatiquement.</small>
+        <small style={{ color: "var(--mut)" }}>Le créateur le plus actif de la semaine (vues, j’aime, partages) dans chaque catégorie reçoit la couronne automatiquement.</small>
       </div></div>
-      </> : <div className="tt-box"><small style={{ color: "var(--mut)" }}>La couronne est réservée aux créateurs du Mali. Votre profil est enregistré pour un autre pays.</small></div>}
+      </>
       {gains.length > 0 && <div className="tt-box"><b>Mes gains</b>{gains.map((g, i) => <div key={i} style={{ fontSize: 13 }}>Semaine du {g.week_start} · {g.crown === "king" ? "Roi" : "Reine"} · {g.amount} {g.currency} · {g.status === "paid" ? "payé" : "à payer"}</div>)}</div>}
-      {cr.country_code === "ML" && cr.crown_category && pay && <div className="tt-box"><div className="tt-form">
+      {cr.crown_category && pay && <div className="tt-box"><div className="tt-form">
         <b>Participation de la semaine</b>
         {pay.entry_status === "approved"
           ? <span className="tt-st approved">Participation validée pour cette semaine</span>
@@ -229,7 +229,7 @@ export default function MesContenus() {
               <input placeholder="Référence de la transaction Mobile Money" value={ref} onChange={(e) => setRef(e.target.value)} />
               <button className="tt-btn" disabled={busy} onClick={requestEntry}>J’ai payé (manuel)</button></details>}
           </>}
-        <small style={{ color: "var(--mut)" }}>La participation vaut pour la semaine en cours (lundi à dimanche) et se renouvelle chaque semaine. 70 % des participations de votre pays sont reversés aux gagnants (Roi et Reine), 30 % à la plateforme. Les gains sont payés manuellement à l’adresse indiquée.</small>
+        <small style={{ color: "var(--mut)" }}>La participation vaut pour la semaine en cours (lundi à dimanche) et se renouvelle chaque semaine. 70 % des participations sont reversés aux gagnants (Roi et Reine), 30 % à la plateforme. Les gains sont payés manuellement à l’adresse indiquée.</small>
       </div></div>}
       <TikTokVideos />
       <div className="tt-box"><div className="tt-form">

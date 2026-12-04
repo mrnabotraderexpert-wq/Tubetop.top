@@ -4,7 +4,7 @@ import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { Shell, fmt } from "@/components/ui";
 
-type W = { crown: "king" | "queen"; score: number; handle: string; name: string; avatar: string | null; country: string | null; amount: number | null; currency: string | null; paid: boolean };
+type W = { crown: "king" | "queen"; score: number; handle: string; name: string; avatar: string | null; amount: number | null; currency: string | null; paid: boolean };
 type CW = { week_start: string; participants: number; winners: W[] };
 type P = { rank: number; handle: string; name: string; avatar: string | null; video_title: string | null; thumb: string | null; views: number; likes: number; shares: number; score: number; amount: number | null; paid: boolean };
 type CH = { id: string; title: string; ends_at: string; prize_text: string | null; pool: { participants: number; pool_total: number } | null; podium: P[] };

@@ -39,7 +39,7 @@ function Inner() {
   const now = useNow();
   const [list, setList] = useState<Row[] | undefined>(undefined); const [rank, setRank] = useState<Row[]>([]);
   const [uid, setUid] = useState<string | null>(null); const [vids, setVids] = useState<Row[]>([]); const [mine, setMine] = useState<Row | null>(null);
-  const [pool, setPool] = useState<Row | null>(null); const [addr, setAddr] = useState(""); const [consent, setConsent] = useState(false); const [payUrl, setPayUrl] = useState(""); const [cc, setCc] = useState<string | null>(null); const [gains, setGains] = useState<Row[]>([]);
+  const [pool, setPool] = useState<Row | null>(null); const [addr, setAddr] = useState(""); const [consent, setConsent] = useState(false); const [payUrl, setPayUrl] = useState(""); const [gains, setGains] = useState<Row[]>([]);
   const [vid, setVid] = useState(""); const [ref, setRef] = useState(""); const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
 
   const c = list?.find((x) => x.id === wanted) ?? list?.find((x) => x.status === "active") ?? list?.[0];
@@ -58,7 +58,7 @@ function Inner() {
     if (!u) return;
     const { data: e } = await supabase.from("challenge_entries").select("status").eq("challenge_id", c.id).eq("user_id", u).maybeSingle(); setMine(e as Row | null);
     const { data: g } = await supabase.from("challenge_payouts").select("rank,amount,status").eq("challenge_id", c.id).eq("user_id", u); setGains((g ?? []) as Row[]);
-    const { data: cr } = await supabase.from("creator_profiles").select("id,country_code").eq("user_id", u).maybeSingle(); setCc(cr?.country_code ?? null);
+    const { data: cr } = await supabase.from("creator_profiles").select("id").eq("user_id", u).maybeSingle();
     if (cr) { const { data: v } = await supabase.from("videos").select("id,title").eq("creator_id", cr.id).eq("status", "active").order("created_at", { ascending: false }); setVids((v ?? []) as Row[]); }
   }, [c?.id]);
   useEffect(() => { loadChallenge(); const t = setInterval(loadChallenge, 30000); return () => clearInterval(t); }, [loadChallenge]);
@@ -115,7 +115,6 @@ function Inner() {
         <div className="tt-box"><div className="tt-form">
           <b>Participer avec une vidéo</b>
           {!uid ? <Link className="tt-btn red" href="/dashboard/contenus">Se connecter pour participer</Link>
-            : cc && cc !== "ML" ? <p className="tt-msg" style={{ margin: 0 }}>Ce challenge est réservé aux créateurs du Mali.</p>
             : mine && mine.status === "approved" ? <span className="tt-st approved">Votre participation est validée</span>
             : mine && mine.status === "rejected" ? <span className="tt-st rejected">Participation refusée</span>
             : vids.length === 0 ? <><p className="tt-msg" style={{ margin: 0 }}>Ajoutez d’abord une vidéo dans votre espace créateur.</p><Link className="tt-btn" href="/dashboard/contenus">Mes contenus</Link></>

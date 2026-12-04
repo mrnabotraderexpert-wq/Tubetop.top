@@ -12,14 +12,7 @@ export type Video = {
 };
 
 const CREATOR_COLS = "id,handle,public_name,avatar_url,country_code,platform,listing_status,original_url,official_subscriber_count,bio";
-let countryNames: Record<string, string> | null = null;
 
-export async function getCountryNames() {
-  if (countryNames) return countryNames;
-  const { data } = await supabase.from("countries").select("code,name_fr");
-  countryNames = Object.fromEntries((data ?? []).map((c: any) => [c.code, c.name_fr]));
-  return countryNames!;
-}
 
 export async function withCreators(videos: any[]): Promise<Video[]> {
   const ids = [...new Set(videos.map((v) => v.creator_id))];

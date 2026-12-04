@@ -2,16 +2,15 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { section, mostFollowed, newCreators, getCountryNames, type Video, type Creator } from "@/lib/catalog";
+import { section, mostFollowed, newCreators, type Video, type Creator } from "@/lib/catalog";
 import { supabase } from "@/lib/supabase";
 import { CROWN_SRC } from "@/lib/crownImg";
 import { Shell, VideoCard, CreatorCard, Avatar, fmt, IcPlay, IcTrophy, IcCrown, IcClock, IcGift, IcTikTok, IcChart } from "@/components/ui";
 
 const ROWS: [string, string, string][] = [
-  ["global_trending", "Tendances mondiales", "Tendances mondiales"],
+  ["global_trending", "Tendances", "Tendances"],
   ["youtube_popular", "Vidéos YouTube populaires", "Les vidéos YouTube populaires"],
   ["tiktok_discover", "Publications TikTok à découvrir", "Les publications TikTok à découvrir"],
-  ["african_creators", "Contenus africains", "Contenus africains"],
   ["editors_choice", "Le choix de l’équipe", "Le choix de l’équipe"],
   ["recently_added", "Ajoutés récemment", "Ajoutés récemment"],
 ];
@@ -106,7 +105,7 @@ background:radial-gradient(520px 360px at 72% 40%,rgba(255,200,60,.22),transpare
 }
 `;
 
-function CrownCard({ r, names }: { r: Crown; names: Record<string, string> }) {
+function CrownCard({ r }: { r: Crown }) {
   const king = r.crown === "king";
   return (
     <Link className="crown-card" href={`/creator?h=${encodeURIComponent(r.handle)}`}>
@@ -117,7 +116,7 @@ function CrownCard({ r, names }: { r: Crown; names: Record<string, string> }) {
       <div style={{ minWidth: 0, position: "relative" }}>
         <span className="crown-tag">{king ? "ROI" : "REINE"} DE LA SEMAINE</span>
         <div style={{ fontSize: 18, fontWeight: 800, margin: "6px 0 2px" }}>{r.public_name}</div>
-        <small style={{ color: "var(--mut)" }}>{r.country_code ? (names[r.country_code] ?? r.country_code) : "Monde"} · {fmt(r.score)} pts</small><br />
+        <small style={{ color: "var(--mut)" }}>{fmt(r.score)} pts</small><br />
         <small style={{ color: "var(--mut)" }}>{fmt(r.views)} vues · {fmt(r.likes)} j’aime · {fmt(r.shares)} partages</small>
       </div>
     </Link>
@@ -142,7 +141,7 @@ function Hero({ king }: { king: Crown | null }) {
   return (
     <section className="hx" aria-label="Présentation">
       <div className="hx-txt">
-        <h1>La scène mondiale<br />des <span>créateurs</span></h1>
+        <h1>La scène des<br />créateurs <span>maliens</span></h1>
         <p>Découvre les vidéos qui font le buzz.<br />Participe aux challenges. Remporte la couronne.</p>
         <div className="hx-cta">
           <Link className="tt-btn red" href="/#videos"><IcPlay s={22} />Explorer les vidéos</Link>
@@ -189,45 +188,29 @@ function ChallengeBanner({ c, pool }: { c: any; pool: any }) {
 
 function HomeInner() {
   const sp = useSearchParams(); const q = (sp.get("q") ?? "").trim().toLowerCase(); const pf = sp.get("p");
-  const [tab, setTab] = useState<"world" | "mali">("mali");
   const [rows, setRows] = useState<Record<string, Video[]>>({});
   const [popular, setPopular] = useState<Creator[]>([]); const [fresh, setFresh] = useState<Creator[]>([]);
-  const [african, setAfrican] = useState<Creator[]>([]);
-  const [crownsWorld, setCrownsWorld] = useState<Crown[]>([]); const [crownsCountry, setCrownsCountry] = useState<Crown[]>([]); const cSel = tab === "mali" ? "ML" : ""; const [pools, setPools] = useState<any[]>([]); const [rank, setRank] = useState<any[]>([]); const [sponsors, setSponsors] = useState<any[]>([]); const [chal, setChal] = useState<any>(null); const [chalRank, setChalRank] = useState<any[]>([]); const [chalPool, setChalPool] = useState<any>(null);
-  const [names, setNames] = useState<Record<string, string>>({}); const [loaded, setLoaded] = useState(false);
+  const [crowns, setCrowns] = useState<Crown[]>([]); const cSel = "ML"; const [pools, setPools] = useState<any[]>([]); const [rank, setRank] = useState<any[]>([]); const [sponsors, setSponsors] = useState<any[]>([]); const [chal, setChal] = useState<any>(null); const [chalRank, setChalRank] = useState<any[]>([]); const [chalPool, setChalPool] = useState<any>(null);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     (async () => {
-      const [n, secs, p, f] = await Promise.all([
-        getCountryNames(), Promise.all(ROWS.map(([k]) => section(k, null, 8))), mostFollowed(6), newCreators(6),
+      const [secs, p, f] = await Promise.all([
+        Promise.all(ROWS.map(([k]) => section(k, null, 8))), mostFollowed(6), newCreators(6),
       ]);
-      setNames(n); setRows(Object.fromEntries(ROWS.map(([k], i) => [k, secs[i]]))); setPopular(p); setFresh(f); setLoaded(true);
+      setRows(Object.fromEntries(ROWS.map(([k], i) => [k, secs[i]]))); setPopular(p); setFresh(f); setLoaded(true);
     })();
   }, []);
   useEffect(() => {
     (async () => {
-      const { data: cs } = await supabase.from("countries").select("code").eq("region", "africa");
-      const codes = (cs ?? []).map((c: any) => c.code);
-      if (!codes.length) return;
-      const { data } = await supabase.from("creator_profiles")
-        .select("id,handle,public_name,avatar_url,country_code,platform,listing_status,original_url,official_subscriber_count,bio")
-        .eq("status", "active").in("country_code", codes).order("created_at", { ascending: false }).limit(12);
-      setAfrican((data ?? []) as Creator[]);
-    })();
-  }, []);
-  useEffect(() => {
-    (async () => {
-      const [w, c] = await Promise.all([
-        supabase.rpc("tubetop_weekly_crowns", { p_by_country: false, p_country: null }),
-        supabase.rpc("tubetop_weekly_crowns", { p_by_country: true, p_country: null }),
-      ]);
+      const c = await supabase.rpc("tubetop_weekly_crowns", { p_by_country: true, p_country: null });
       supabase.rpc("tubetop_crown_pools").then(({ data }) => setPools(data ?? []));
-      setCrownsWorld((w.data ?? []) as Crown[]); setCrownsCountry((c.data ?? []) as Crown[]);
+      setCrowns(((c.data ?? []) as Crown[]).filter((r) => r.country_code === "ML"));
     })();
   }, []);
-  useEffect(() => { supabase.rpc("tubetop_weekly_ranking", { p_country: cSel || null }).then(({ data }) => setRank(data ?? [])); }, [cSel]);
-  useEffect(() => { supabase.from("crown_sponsors").select("id,name,logo_url,link_url,country_code").order("sort_order").order("created_at").then(({ data }) => setSponsors(data ?? [])); }, []);
-  const shownSponsors = sponsors.filter((p) => !p.country_code || p.country_code === cSel);
+  useEffect(() => { supabase.rpc("tubetop_weekly_ranking", { p_country: cSel }).then(({ data }) => setRank(data ?? [])); }, [cSel]);
+  useEffect(() => { supabase.from("crown_sponsors").select("id,name,logo_url,link_url").order("sort_order").order("created_at").then(({ data }) => setSponsors(data ?? [])); }, []);
+  const shownSponsors = sponsors;
   useEffect(() => { (async () => {
     const nowIso = new Date().toISOString();
     const { data } = await supabase.from("challenges").select("*").eq("status", "active").lte("starts_at", nowIso).gt("ends_at", nowIso).order("starts_at", { ascending: false }).limit(1);
@@ -238,8 +221,7 @@ function HomeInner() {
       const { data: p } = await supabase.rpc("tubetop_challenge_pool", { p_challenge: c.id }); setChalPool(Array.isArray(p) ? p[0] ?? null : p);
     }
   })(); }, []);
-  const countryOpts = [...new Set(["ML", ...crownsCountry.map((r) => r.country_code!)])].sort((x, y) => (names[x] ?? x).localeCompare(names[y] ?? y));
-  const shown = cSel ? crownsCountry.filter((r) => r.country_code === cSel) : crownsWorld;
+  const shown = crowns;
   const empty = loaded && Object.values(rows).every((r) => !r.length);
 
   const pool_ = [...ROWS.map(([k]) => rows[k] ?? [])].flat();
@@ -248,7 +230,7 @@ function HomeInner() {
   const popularVideos = filtered.slice(0, 6);
   const merged = [...rank].sort((x, y) => Number(y.score) - Number(x.score)).slice(0, 5);
   const maxScore = Math.max(1, ...merged.map((r) => Number(r.score)));
-  const heroCrown: Crown | null = [...crownsWorld, ...crownsCountry].sort((x, y) => Number(y.score) - Number(x.score))[0] ?? null;
+  const heroCrown: Crown | null = [...crowns].sort((x, y) => Number(y.score) - Number(x.score))[0] ?? null;
 
   return (
     <Shell>
@@ -262,15 +244,11 @@ function HomeInner() {
             {(pf || q) ? <Link className="more" href="/#videos">Tout afficher</Link> : <a className="more" href="#toutes">Voir toutes les vidéos →</a>}</div>
           {!loaded && <p className="tt-msg">Chargement du catalogue…</p>}
           {loaded && popularVideos.length === 0 && <p className="tt-msg">{(pf || q) ? "Aucun résultat pour cette recherche." : "Le catalogue est en cours de constitution. Revenez très vite !"}</p>}
-          <div className="pop">{popularVideos.map((v) => <VideoCard key={v.id} v={v} names={names} />)}</div>
+          <div className="pop">{popularVideos.map((v) => <VideoCard key={v.id} v={v} />)}</div>
         </section>
 
         <section className="rk-panel hm-anchor" id="classement" aria-label="Classement de la semaine">
           <h2>Classement de la semaine</h2>
-          <div className="rk-tabs" role="tablist">
-            <button role="tab" className="rk-tab" aria-selected={tab === "world"} onClick={() => setTab("world")}>Monde</button>
-            <button role="tab" className="rk-tab" aria-selected={tab === "mali"} onClick={() => setTab("mali")}>Mali</button>
-          </div>
           {merged.length === 0 && <p className="tt-msg" style={{ margin: 0 }}>Aucun participant validé pour le moment.</p>}
           {merged.map((r, i) => <Link key={r.creator_id} className="rk-row" href={`/creator?h=${encodeURIComponent(r.handle)}`}>
             <span className={"rk-n" + (i === 0 ? " top" : i === 1 ? " n2" : i === 2 ? " n3" : "")}>{i + 1}</span>
@@ -293,12 +271,12 @@ function HomeInner() {
 
       <span id="toutes" className="hm-anchor" />
       {empty && <p className="tt-msg">Le catalogue est en cours de constitution. Revenez très vite !</p>}
-      {ROWS.map(([k, title]) => rows[k]?.length ? <div key={k}><h2>{title}</h2><div className="tt-grid">{rows[k].map((v) => <VideoCard key={v.id} v={v} names={names} />)}</div></div> : null)}
+      {ROWS.map(([k, title]) => rows[k]?.length ? <div key={k}><h2>{title}</h2><div className="tt-grid">{rows[k].map((v) => <VideoCard key={v.id} v={v} />)}</div></div> : null)}
 
       <section id="couronnes" className="hm-anchor">
-        <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}><span className="tt-gold" style={{ display: "inline-flex" }}><IcCrown s={30} /></span>{tab === "mali" ? "Roi et Reine du Mali de la semaine" : "Rois et Reines du monde de la semaine"}</h2>
-        {cSel && pools.filter((p) => p.country_code === cSel).map((p) => <p key={p.country_code} style={{ margin: "0 0 8px" }}>Cagnotte des gagnants : <b>{Number(p.prize_pool).toLocaleString("fr-FR")} {p.currency === "XOF" ? "FCFA" : "USDT"}</b> · {p.participants} participant(s)</p>)}
-        <div className="tt-cr">{shown.map((r) => <CrownCard key={r.crown + r.creator_id} r={r} names={names} />)}</div>
+        <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}><span className="tt-gold" style={{ display: "inline-flex" }}><IcCrown s={30} /></span>Roi et Reine de la semaine</h2>
+        {pools.filter((p) => p.country_code === cSel).map((p) => <p key={p.country_code} style={{ margin: "0 0 8px" }}>Cagnotte des gagnants : <b>{Number(p.prize_pool).toLocaleString("fr-FR")} {p.currency === "XOF" ? "FCFA" : "USDT"}</b> · {p.participants} participant(s)</p>)}
+        <div className="tt-cr">{shown.map((r) => <CrownCard key={r.crown + r.creator_id} r={r} />)}</div>
         {shownSponsors.length > 0 && <div className="sp-band">
           <span className="sp-lbl">Présenté par</span>
           <div className="sp-row">{shownSponsors.map((p) => <a key={p.id} href={p.link_url} target="_blank" rel="sponsored noopener noreferrer" aria-label={`${p.name} (sponsor)`}><img src={p.logo_url} alt={p.name} loading="lazy" /></a>)}</div>
@@ -314,7 +292,7 @@ function HomeInner() {
               <Avatar c={{ avatar_url: r.avatar_url, public_name: r.public_name } as any} size={34} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><b style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.public_name}</b><b style={{ color: "var(--gold)" }}>{fmt(r.score)} pts</b></div>
-                <small style={{ color: "var(--mut)" }}>{names[r.country_code] ?? r.country_code ?? ""} · {fmt(r.views)} vues · {fmt(r.likes)} j’aime · {fmt(r.shares)} partages</small>
+                <small style={{ color: "var(--mut)" }}>{fmt(r.views)} vues · {fmt(r.likes)} j’aime · {fmt(r.shares)} partages</small>
                 <div className="rk-bar"><i style={{ width: `${Math.max(4, (Number(r.score) / max) * 100)}%` }} /></div>
               </div>
             </Link>)}
@@ -322,9 +300,8 @@ function HomeInner() {
       </section>
 
       <section id="createurs" className="hm-anchor">
-        {african.length > 0 && <><h2>Créateurs africains</h2><div className="tt-cr">{african.map((c) => <CreatorCard key={c.id} c={c} names={names} />)}</div></>}
-        {popular.length > 0 && <><h2>Créateurs les plus suivis</h2><div className="tt-cr">{popular.map((c) => <CreatorCard key={c.id} c={c} names={names} />)}</div></>}
-        {fresh.length > 0 && <><h2>Nouveaux créateurs</h2><div className="tt-cr">{fresh.map((c) => <CreatorCard key={c.id} c={c} names={names} />)}</div></>}
+        {popular.length > 0 && <><h2>Créateurs les plus suivis</h2><div className="tt-cr">{popular.map((c) => <CreatorCard key={c.id} c={c} />)}</div></>}
+        {fresh.length > 0 && <><h2>Nouveaux créateurs</h2><div className="tt-cr">{fresh.map((c) => <CreatorCard key={c.id} c={c} />)}</div></>}
       </section>
       <p style={{ marginTop: 30 }}><Link className="tt-btn red" href="/dashboard/contenus">Vous êtes créateur ? Revendiquez votre profil</Link></p>
     </Shell>

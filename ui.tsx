@@ -52,7 +52,7 @@ export function Logo({ size = 28 }: { size?: number }) {
   );
 }
 
-export function VideoCard({ v, names }: { v: Video; names: Record<string, string> }) {
+export function VideoCard({ v, names }: { v: Video; names?: Record<string, string> }) {
   const c = v.creator; const x = v as any;
   const views = typeof x.views === "number" ? x.views : typeof x.view_count === "number" ? x.view_count : null;
   const likes = typeof x.likes === "number" ? x.likes : typeof x.like_count === "number" ? x.like_count : null;
@@ -70,16 +70,16 @@ export function VideoCard({ v, names }: { v: Video; names: Record<string, string
           </div></div>
       </div>
       <div className="tt-vi"><div><h3>{v.title}</h3>
-        <p>{v.country_code ? names[v.country_code] ?? v.country_code : "Monde"} · {v.platform === "youtube" ? "YouTube" : "TikTok"}{c ? ` · ${LISTING_LABEL[c.listing_status]}` : ""}</p>
+        <p>{v.platform === "youtube" ? "YouTube" : "TikTok"}{c ? ` · ${LISTING_LABEL[c.listing_status]}` : ""}</p>
       </div></div>
     </Link>
   );
 }
 
-export function CreatorCard({ c, names }: { c: Creator; names: Record<string, string> }) {
+export function CreatorCard({ c, names }: { c: Creator; names?: Record<string, string> }) {
   return (
     <div className="tt-cc"><Avatar c={c} size={56} /><b>{c.public_name}</b>
-      <small>@{c.handle} · {c.platform === "youtube" ? "YouTube" : c.platform === "tiktok" ? "TikTok" : "TUBETOP"} · {c.country_code ? names[c.country_code] ?? c.country_code : "Monde"}</small>
+      <small>@{c.handle} · {c.platform === "youtube" ? "YouTube" : c.platform === "tiktok" ? "TikTok" : "TUBETOP"}</small>
       {c.official_subscriber_count != null && <small>{fmt(c.official_subscriber_count)} abonnés {c.platform === "youtube" ? "YouTube" : "TikTok"} (officiel)</small>}
       <small className="tt-badge">{LISTING_LABEL[c.listing_status]}</small>
       <Link className="tt-btn" href={`/creator?h=${encodeURIComponent(c.handle)}`}>Voir le profil</Link></div>

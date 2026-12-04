@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { getVideo, embedUrl, getCountryNames, track, type Video } from "@/lib/catalog";
+import { getVideo, embedUrl, track, type Video } from "@/lib/catalog";
 import { supabase } from "@/lib/supabase";
 import { Shell, Avatar, LISTING_LABEL, fmt, IcLike, IcShare, IcEye } from "@/components/ui";
 import PromoLinks from "@/components/PromoLinks";
@@ -37,7 +37,7 @@ function VideoInner() {
     try { if (navigator.share) await navigator.share({ title: v?.title, url }); else { await navigator.clipboard.writeText(url); setNote("Lien copié."); } track("share", creatorId, id); setV((p) => p ? { ...p, shares: (p.shares ?? 0) + 1 } : p); }
     catch { /* partage annulé */ }
   }
-  useEffect(() => { getVideo(id).then((x) => { setV(x); if (x) track("impression", x.creator_id, x.id); }); getCountryNames().then(setNames); }, [id]);
+  useEffect(() => { getVideo(id).then((x) => { setV(x); if (x) track("impression", x.creator_id, x.id); }); }, [id]);
 
   if (v === undefined) return <Shell><p className="tt-msg">Chargement…</p></Shell>;
   if (!v) return <Shell><p className="tt-msg">Contenu introuvable ou retiré. <Link href="/">Retour à l’accueil</Link></p></Shell>;
@@ -62,7 +62,7 @@ function VideoInner() {
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <Avatar c={c} size={44} />
           <div style={{ flex: 1 }}><b>{c?.public_name}</b>
-            <div style={{ color: "var(--mut)", fontSize: 12 }}>{v.country_code ? names[v.country_code] ?? v.country_code : "Monde"} · Source : {yt ? "YouTube" : "TikTok"}{c ? ` · ${LISTING_LABEL[c.listing_status]}` : ""}
+            <div style={{ color: "var(--mut)", fontSize: 12 }}>Source : {yt ? "YouTube" : "TikTok"}{c ? ` · ${LISTING_LABEL[c.listing_status]}` : ""}
               {c?.official_subscriber_count != null && ` · ${fmt(c.official_subscriber_count)} abonnés ${yt ? "YouTube" : "TikTok"} (officiel)`}</div></div>
           {c && <Link className="tt-btn" href={`/creator?h=${encodeURIComponent(c.handle)}`}>Profil</Link>}
           <a className="tt-btn" href={v.url} target="_blank" rel="noopener noreferrer" onClick={() => track(yt ? "outbound_youtube" : "outbound_tiktok", v.creator_id, v.id)}>Ouvrir l’original</a>

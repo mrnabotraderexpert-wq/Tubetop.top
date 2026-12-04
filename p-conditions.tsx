@@ -5,9 +5,9 @@ export default function Conditions() {
     <Shell>
       <h2>Conditions d’utilisation</h2>
       <div className="tt-box" style={{ lineHeight: 1.6 }}>
-        <p><b>Dernière mise à jour : 3 décembre 2026.</b> En utilisant TUBETOP, vous acceptez les conditions suivantes.</p>
+        <p><b>Dernière mise à jour : 4 décembre 2026.</b> En utilisant TUBETOP, vous acceptez les conditions suivantes.</p>
         <h3>Service</h3>
-        <p>TUBETOP présente des vidéos hébergées sur TikTok et YouTube (affichées avec leurs lecteurs officiels) et propose des challenges et couronnes aux créateurs. TUBETOP n’est ni affilié à TikTok ni à YouTube.</p>
+        <p>TUBETOP, destiné aux créateurs maliens, présente des vidéos hébergées sur TikTok et YouTube (affichées avec leurs lecteurs officiels) et propose des challenges et couronnes aux créateurs. TUBETOP n’est ni affilié à TikTok ni à YouTube.</p>
         <h3>Votre compte et vos contenus</h3>
         <p>Vous pouvez vous connecter par e-mail ou avec TikTok. En autorisant la lecture de vos vidéos TikTok, vous acceptez que leurs statistiques (vues, j’aime, partages) servent au classement des challenges. N’ajoutez que vos propres contenus, ou ceux que vous avez le droit de présenter. Vous restez responsable de ce que vous publiez.</p>
         <h3>Règles</h3>

@@ -25,8 +25,7 @@ export default function Profil() {
   const [email, setEmail] = useState(""); const [pwd, setPwd] = useState("");
   const [uid, setUid] = useState<string | null | undefined>(undefined);
   const [u, setU] = useState<U | null>(null); const [cr, setCr] = useState<Cr | null>(null);
-  const [countries, setCountries] = useState<{ code: string; name_fr: string }[]>([]);
-  const [dn, setDn] = useState(""); const [cc, setCc] = useState(""); const [bio, setBio] = useState(""); const [pn, setPn] = useState("");
+  const [dn, setDn] = useState(""); const [bio, setBio] = useState(""); const [pn, setPn] = useState("");
   const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
   const avRef = useRef<HTMLInputElement>(null); const bnRef = useRef<HTMLInputElement>(null);
 
@@ -34,11 +33,11 @@ export default function Profil() {
     const { data: s } = await supabase.auth.getSession();
     const id = s.session?.user.id ?? null; setUid(id); if (!id) return;
     const { data: me } = await supabase.from("users").select("id,email,display_name,avatar_url,country_code").eq("id", id).maybeSingle();
-    setU(me as U | null); setDn(me?.display_name ?? ""); setCc(me?.country_code ?? "");
+    setU(me as U | null); setDn(me?.display_name ?? "");
     const { data: c } = await supabase.from("creator_profiles").select("id,handle,public_name,bio,avatar_url,banner_url,country_code").eq("user_id", id).maybeSingle();
     setCr(c as Cr | null); setBio(c?.bio ?? ""); setPn(c?.public_name ?? "");
   }, []);
-  useEffect(() => { load(); supabase.from("countries").select("code,name_fr").order("name_fr").then(({ data }) => setCountries((data ?? []) as any)); }, [load]);
+  useEffect(() => { load(); }, [load]);
 
   async function login() { const { error } = await supabase.auth.signInWithPassword({ email, password: pwd }); if (error) setMsg(error.message); else { setMsg(""); load(); } }
   async function signup() {
@@ -76,10 +75,10 @@ export default function Profil() {
     if (!uid) return;
     if (cr && (pn.trim().length < 2 || pn.trim().length > 80)) return setMsg("Nom public : 2 à 80 caractères.");
     setBusy(true);
-    const r1 = await supabase.from("users").update({ display_name: dn.trim() || null, country_code: cc || null }).eq("id", uid);
+    const r1 = await supabase.from("users").update({ display_name: dn.trim() || null, country_code: "ML" }).eq("id", uid);
     if (r1.error) { setBusy(false); return setMsg(r1.error.message); }
     if (cr) {
-      const r2 = await supabase.from("creator_profiles").update({ public_name: pn.trim(), bio: bio.trim() || null, country_code: cc || null }).eq("id", cr.id);
+      const r2 = await supabase.from("creator_profiles").update({ public_name: pn.trim(), bio: bio.trim() || null, country_code: "ML" }).eq("id", cr.id);
       if (r2.error) { setBusy(false); return setMsg(r2.error.message); }
     }
     setBusy(false); setMsg("Profil enregistré."); load();
@@ -120,7 +119,6 @@ export default function Profil() {
       <div className="tt-box"><div className="tt-form">
         <label>Nom affiché<input maxLength={80} value={dn} onChange={(e) => setDn(e.target.value)} /></label>
         {cr && <label>Nom public (créateur)<input maxLength={80} value={pn} onChange={(e) => setPn(e.target.value)} /></label>}
-        <label>Pays<select value={cc} onChange={(e) => setCc(e.target.value)}><option value="">Non précisé</option>{countries.map((c) => <option key={c.code} value={c.code}>{c.name_fr}</option>)}</select></label>
         {cr && <label>Présentation<textarea rows={4} maxLength={1000} value={bio} onChange={(e) => setBio(e.target.value)} /></label>}
         <button className="tt-btn red" disabled={busy} onClick={save}>Enregistrer mon profil</button>
         {msg && <p className="tt-msg" style={{ margin: 0 }} role="status">{msg}</p>}

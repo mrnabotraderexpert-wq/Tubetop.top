@@ -6,10 +6,10 @@ export default function Confidentialite() {
     <Shell>
       <h2>Politique de confidentialité</h2>
       <div className="tt-box" style={{ lineHeight: 1.6 }}>
-        <p><b>Dernière mise à jour : 3 décembre 2026.</b> TUBETOP est une plateforme qui présente des vidéos TikTok et YouTube et organise des challenges pour les créateurs.</p>
+        <p><b>Dernière mise à jour : 4 décembre 2026.</b> TUBETOP (tubetop.top) est une plateforme pour les créateurs maliens : elle présente leurs vidéos TikTok et YouTube (sans les héberger) et organise des challenges.</p>
         <h3>Données collectées</h3>
         <p>Compte par e-mail : votre adresse e-mail et votre mot de passe (stocké de façon chiffrée par notre prestataire d’authentification). Connexion avec TikTok : votre identifiant TikTok (open_id), votre nom d’affichage et votre photo de profil (autorisation « user.info.basic »), ainsi que la liste de vos vidéos TikTok avec, pour chacune, le titre, la miniature, la durée, le nombre de vues, de j’aime, de commentaires et de partages (autorisation « video.list »). Nous ne recevons jamais votre mot de passe TikTok et ne publions rien sur votre compte.</p>
-        <p>Profil : les informations que vous ajoutez (nom public, pays, biographie, photo, bannière, liens et vidéos publiés). Statistiques : clics et consultations anonymes pour mesurer l’audience.</p>
+        <p>Profil : les informations que vous ajoutez (nom public, biographie, photo, bannière, liens et vidéos publiés). Statistiques : clics et consultations anonymes pour mesurer l’audience.</p>
         <h3>Utilisation</h3>
         <p>Les données TikTok servent à afficher vos vidéos dans le lecteur officiel TikTok et à calculer le classement des challenges. Les vues, j’aime et partages de vos vidéos participantes peuvent apparaître dans les classements publics. Vos données servent uniquement à vous connecter, afficher votre profil de créateur, gérer votre participation aux challenges et vous contacter pour le service. Nous ne vendons pas vos données et ne les partageons pas à des fins publicitaires.</p>
         <h3>Hébergement et conservation</h3>
