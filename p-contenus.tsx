@@ -231,7 +231,7 @@ export default function MesContenus() {
           </>}
         <small style={{ color: "var(--mut)" }}>La participation vaut pour la semaine en cours (lundi à dimanche) et se renouvelle chaque semaine. 70 % des participations sont reversés aux gagnants (Roi et Reine), 30 % à la plateforme. Les gains sont payés manuellement à l’adresse indiquée.</small>
       </div></div>}
-      <TikTokVideos />
+      <TikTokVideos creator={cr} onAdded={load} />
       <div className="tt-box"><div className="tt-form">
         <b>Ajouter une vidéo</b>
         <input placeholder="Lien YouTube ou TikTok (https://…)" value={link} onChange={(e) => setLink(e.target.value)} />
