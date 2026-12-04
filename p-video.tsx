@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
@@ -12,15 +12,6 @@ function VideoInner() {
   const id = useSearchParams().get("id") ?? "";
   const [v, setV] = useState<Video | null | undefined>(undefined);
   const [names, setNames] = useState<Record<string, string>>({}); const [play, setPlay] = useState(false);
-  const ttRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!play || !v || v.platform !== "tiktok" || !ttRef.current) return;
-    if (!/^\d+$/.test(v.external_id)) return;
-    ttRef.current.innerHTML = `<blockquote class="tiktok-embed" cite="${encodeURI(v.url)}" data-video-id="${v.external_id}" style="max-width:605px;min-width:300px;margin:0 auto"><section></section></blockquote>`;
-    document.querySelectorAll('script[data-tt-embed]').forEach((s) => s.remove());
-    const sc = document.createElement("script"); sc.src = "https://www.tiktok.com/embed.js"; sc.async = true; sc.setAttribute("data-tt-embed", "1");
-    document.body.appendChild(sc);
-  }, [play, v]);
   const [liked, setLiked] = useState(false); const [uid, setUid] = useState<string | null>(null); const [note, setNote] = useState("");
   useEffect(() => { (async () => {
     const { data: ss } = await supabase.auth.getSession(); const u = ss.session?.user.id ?? null; setUid(u);
@@ -49,7 +40,9 @@ function VideoInner() {
           ? (yt
               ? <iframe src={embedUrl(v)} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" style={{ aspectRatio: !v.is_short ? "16/9" : "9/16", maxHeight: "78vh" }} />
               : <div style={{ maxWidth: 400, margin: "0 auto" }}>
-                  <div ref={ttRef} style={{ minHeight: 420 }} />
+                  {/^\d+$/.test(v.external_id)
+                    ? <iframe src={`https://www.tiktok.com/player/v1/${v.external_id}?music_info=1&description=1&rel=0`} allow="fullscreen; autoplay; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" style={{ width: "100%", height: 580, border: 0, borderRadius: 12, background: "#000" }} />
+                    : <p className="tt-msg">Identifiant TikTok invalide : utilisez « Ouvrir sur TikTok ».</p>}
                   <a className="tt-btn red" style={{ display: "flex", justifyContent: "center", marginTop: 10 }} href={v.url} target="_blank" rel="noopener noreferrer">Ouvrir sur TikTok</a>
                   <p style={{ color: "var(--mut)", fontSize: 12, textAlign: "center", margin: "8px 0 0" }}>Si la vidéo ne s’affiche pas, c’est que le créateur ou ta connexion bloque l’intégration TikTok.</p>
                 </div>)
