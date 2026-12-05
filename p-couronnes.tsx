@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { Shell, AdminNav } from "@/components/ui";
+import { Shell, AdminNav, PayRef } from "@/components/ui";
 
 type E = { id: string; creator_id: string; week_start: string; method: string; amount: number; currency: string; reference: string; status: string; rejection_reason: string | null; created_at: string };
 
@@ -50,8 +50,7 @@ export default function AdminCouronnes() {
     const { data, error } = await supabase.rpc("tubetop_compute_crown_payouts", { p_week: null });
     setMsg(error ? error.message : `${data} gain(s) calculé(s) pour la semaine passée.`); load();
   }
-  async function paid(id: string) {
-    const r = prompt("Référence du transfert effectué :"); if (!r) return;
+  async function paid(id: string, r: string) {
     const { error } = await supabase.rpc("tubetop_mark_payout_paid", { p_id: id, p_reference: r });
     setMsg(error ? error.message : "Marqué payé."); load();
   }
@@ -149,7 +148,7 @@ export default function AdminCouronnes() {
           <div style={{ color: "var(--mut)", fontSize: 12, wordBreak: "break-all" }}>Semaine du {p.week_start} · À payer à : {p.payout_address}</div>
           {p.paid_reference && <div style={{ fontSize: 12 }}>Réf. paiement : {p.paid_reference}</div>}</div>
         <span className={"tt-st " + (p.status === "paid" ? "approved" : "pending")}>{p.status === "paid" ? "Payé" : "À payer"}</span>
-        {p.status !== "paid" && <button className="tt-btn red" onClick={() => paid(p.id)}>Marquer payé</button>}
+        {p.status !== "paid" && <PayRef onConfirm={(r) => paid(p.id, r)} />}
       </div>)}
       <p className="tt-msg">{msg}</p>
       {rows.map((r) => <div className="tt-box" key={r.id} style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>

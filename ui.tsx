@@ -1,5 +1,5 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { Creator, Video } from "@/lib/catalog";
@@ -120,6 +120,7 @@ function TopBar() {
       {open && <div className="tt-drawer">
         <form onSubmit={submit} role="search"><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher…" aria-label="Recherche" /></form>
         {NAV.map(([h, l, k]) => <Link key={h} href={h} onClick={() => setOpen(false)} className={"tt-dl" + (on(h) ? " on" : "")}><NavIc k={k} />{l}</Link>)}
+        <Link href="/lancer-un-defi" onClick={() => setOpen(false)} className="tt-launch-btn" style={{ margin: "8px 0 4px" }}><span>Lancer mon défi</span></Link>
         <div className="tt-dr"><Link className="tt-pill" href="/dashboard/profil" onClick={() => setOpen(false)}>Connexion</Link><Link className="tt-pill red" href="/challenge" onClick={() => setOpen(false)}>Participer</Link></div>
       </div>}
     </header>
@@ -140,8 +141,23 @@ export function AdminNav({ active }: { active: string }) {
   return <nav className="tt-adnav">{items.map(([h, l]) => <Link key={h} href={h} className={"tt-chip" + (active === h ? " on" : "")}>{l}</Link>)}</nav>;
 }
 
+/* Lumière holographique : le bord des panneaux suit le doigt / le curseur */
+function HoloPointer() {
+  useEffect(() => {
+    const on = (e: PointerEvent) => {
+      const el = (e.target as HTMLElement | null)?.closest?.(".tt-vc,.tt-box,.tt-tile,.tt-hero,.tt-cc") as HTMLElement | null;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      el.style.setProperty("--mx", `${e.clientX - r.left}px`); el.style.setProperty("--my", `${e.clientY - r.top}px`);
+    };
+    document.addEventListener("pointermove", on, { passive: true });
+    return () => document.removeEventListener("pointermove", on);
+  }, []);
+  return null;
+}
+
 export function Shell({ children }: { children: React.ReactNode }) {
-  return <div className="tt"><TubeStyle />
+  return <div className="tt"><TubeStyle /><HoloPointer />
     <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true"><defs><linearGradient id="ttgold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff1b0" /><stop offset=".45" stopColor="#f5c542" /><stop offset="1" stopColor="#c98a0a" /></linearGradient></defs></svg>
     <TopBar />
     <main className="tt-main">{children}
@@ -150,6 +166,42 @@ export function Shell({ children }: { children: React.ReactNode }) {
     </main>
     <BottomNav />
   </div>;
+}
+
+/* Saisie propre de la référence d'un versement (remplace la fenêtre prompt) */
+export function PayRef({ onConfirm, label = "Marquer payé" }: { onConfirm: (ref: string) => void; label?: string }) {
+  const [open, setOpen] = useState(false); const [v, setV] = useState("");
+  if (!open) return <button className="tt-btn red" onClick={() => setOpen(true)}>{label}</button>;
+  const ok = v.trim().length >= 4;
+  return (
+    <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+      <input autoFocus placeholder="Référence du transfert" maxLength={200} value={v} onChange={(e) => setV(e.target.value)} style={{ minWidth: 180 }} />
+      <button className="tt-btn red" disabled={!ok} onClick={() => { onConfirm(v.trim()); setOpen(false); setV(""); }}>Confirmer</button>
+      <button className="tt-btn" onClick={() => { setOpen(false); setV(""); }}>Annuler</button>
+    </span>
+  );
+}
+
+/* Bandeau « Lancer mon défi » : bien visible en haut de page (design futuriste) */
+export function LaunchCta({ compact = false }: { compact?: boolean }) {
+  return (
+    <section className={"tt-launch" + (compact ? " compact" : "")} aria-label="Lancer mon défi">
+      <i className="tt-launch-grid" aria-hidden="true" />
+      <i className="tt-launch-corner tl" aria-hidden="true" /><i className="tt-launch-corner br" aria-hidden="true" />
+      <div className="tt-launch-txt">
+        <span className="tt-launch-tag"><b /> NOUVEAU · CRÉATEURS</span>
+        <h3>Lance ton propre défi</h3>
+        {!compact && <p>Fixe les frais, invite la communauté et touche <b>20 %</b> de chaque participation. Ton défi est publié automatiquement après le paiement.</p>}
+      </div>
+      <div className="tt-launch-act">
+        <Link href="/lancer-un-defi" className="tt-launch-btn">
+          <span>Lancer mon défi</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+        </Link>
+        {!compact && <Link href="/sponsoriser" className="tt-launch-sub">Sponsoriser un défi</Link>}
+      </div>
+    </section>
+  );
 }
 
 /* ───────── Thème TUBETOP : bleu nuit, bleu électrique, or, rouge ───────── */
@@ -284,5 +336,94 @@ background:radial-gradient(1100px 560px at 85% -6%,rgba(29,107,255,.30),transpar
   .tt-bn a.on{color:#ff4560}.tt-bn svg{width:22px;height:22px}
 }
 @media(max-width:520px){.tt-grid{grid-template-columns:1fr}.tt h2{font-size:19px}.tt-hero{padding:22px 16px}}
+/* Bandeau Lancer mon défi */
+.tt-launch{position:relative;overflow:hidden;isolation:isolate;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;margin:14px 0;padding:20px 20px 20px 22px;border-radius:20px;background:radial-gradient(420px 200px at 100% 0%,rgba(255,31,61,.28),transparent 65%),radial-gradient(380px 220px at 0% 100%,rgba(29,107,255,.38),transparent 62%),linear-gradient(135deg,#061029,#030814);border:1px solid transparent;background-clip:padding-box;box-shadow:0 0 0 1px rgba(61,160,255,.35),0 0 34px rgba(29,107,255,.28),0 0 60px rgba(255,31,61,.12)}
+.tt-launch::before{content:"";position:absolute;inset:-1px;z-index:-1;border-radius:inherit;padding:1.5px;background:conic-gradient(from var(--la,0deg),#ff1f3d,#3da0ff,#f5c542,#3da0ff,#ff1f3d);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:ttLaunchSpin 6s linear infinite}
+@property --la{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes ttLaunchSpin{to{--la:360deg}}
+.tt-launch-grid{position:absolute;inset:0;z-index:-1;opacity:.5;background-image:linear-gradient(rgba(61,160,255,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(61,160,255,.12) 1px,transparent 1px);background-size:26px 26px;-webkit-mask-image:linear-gradient(120deg,transparent 10%,#000 60%,transparent 100%);mask-image:linear-gradient(120deg,transparent 10%,#000 60%,transparent 100%)}
+.tt-launch-corner{position:absolute;width:16px;height:16px;border:2px solid var(--cy);opacity:.85;pointer-events:none}
+.tt-launch-corner.tl{top:8px;left:8px;border-right:0;border-bottom:0;border-top-left-radius:6px}.tt-launch-corner.br{bottom:8px;right:8px;border-left:0;border-top:0;border-bottom-right-radius:6px}
+.tt-launch-txt{flex:1 1 260px;min-width:0}
+.tt-launch-tag{display:inline-flex;align-items:center;gap:8px;font:700 11px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.16em;color:var(--cy);padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:rgba(61,160,255,.08)}
+.tt-launch-tag b{width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 10px var(--red);animation:ttLaunchPulse 1.4s ease-in-out infinite}
+@keyframes ttLaunchPulse{50%{opacity:.35;transform:scale(.7)}}
+.tt-launch h3{margin:12px 0 4px;font-size:24px;line-height:1.12;letter-spacing:-.02em;background:linear-gradient(90deg,#fff,#9fd0ff 60%,#ffe28a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tt-launch p{margin:0;color:var(--mut);font-size:14px;max-width:46ch}.tt-launch p b{color:var(--gold2)}
+.tt-launch-act{display:flex;flex-direction:column;align-items:stretch;gap:8px;flex:0 0 auto;min-width:210px}
+.tt-launch-btn{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:12px 22px;border-radius:14px;color:#fff;font-weight:800;font-size:16px;letter-spacing:.01em;background:linear-gradient(180deg,#ff3a55,#e0102f);box-shadow:0 8px 26px rgba(255,31,61,.5),inset 0 1px 0 rgba(255,255,255,.35);overflow:hidden;transition:transform .15s,box-shadow .15s}
+.tt-launch-btn::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);transform:skewX(-20deg);animation:ttLaunchShine 3.2s ease-in-out infinite}
+@keyframes ttLaunchShine{60%,100%{left:130%}}
+.tt-launch-btn:hover{transform:translateY(-1px);box-shadow:0 12px 36px rgba(255,31,61,.65),inset 0 1px 0 rgba(255,255,255,.4)}.tt-launch-btn:active{transform:translateY(1px)}
+.tt-launch-btn svg{transition:transform .15s}.tt-launch-btn:hover svg{transform:translateX(3px)}
+.tt-launch-sub{text-align:center;font-size:13px;font-weight:600;color:var(--cy);padding:6px;border-radius:10px}.tt-launch-sub:hover{background:rgba(61,160,255,.1)}
+.tt-launch.compact{padding:14px 16px 14px 18px}.tt-launch.compact h3{margin:8px 0 0;font-size:19px}.tt-launch.compact .tt-launch-act{min-width:190px}
+@media(max-width:520px){.tt-launch{padding:18px 16px}.tt-launch h3{font-size:21px}.tt-launch-act{width:100%}}
+@media(prefers-reduced-motion:reduce){.tt-launch::before,.tt-launch-btn::after,.tt-launch-tag b{animation:none!important}}
 @media(prefers-reduced-motion:reduce){.tt *,.tt *::before,.tt *::after{animation:none!important;transition:none!important}}
+/* ═══════════ PRISME — design holographique TUBETOP (v3) ═══════════ */
+.tt{--bg:#02030a;--cy:#38e1ff;--blue:#6a5cff;--vio:#8a6bff;--red:#ff2e63;--gold:#ffd166;--gold2:#ffe9a8;--mut:#9aa6cf;--line:rgba(140,160,255,.2);--glow:0 0 0 1px rgba(56,225,255,.4),0 0 28px rgba(106,92,255,.4);
+position:relative;isolation:isolate;background:linear-gradient(180deg,#02030a,#050719 55%,#02030a)}
+.tt::before{content:"";position:fixed;inset:-15% -10%;z-index:-2;pointer-events:none;will-change:transform;
+background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+radial-gradient(42% 36% at 18% 18%,rgba(106,92,255,.38),transparent 70%),radial-gradient(38% 32% at 86% 12%,rgba(56,225,255,.22),transparent 70%),radial-gradient(46% 40% at 72% 88%,rgba(255,46,99,.2),transparent 70%);animation:ttDrift 30s ease-in-out infinite alternate}
+@keyframes ttDrift{to{transform:translate3d(3%,2%,0) scale(1.08) rotate(2deg)}}
+.tt::after{content:"";position:fixed;left:-20%;right:-20%;bottom:0;height:48vh;z-index:-1;pointer-events:none;opacity:.5;
+background-image:linear-gradient(rgba(130,160,255,.16) 1px,transparent 1px),linear-gradient(90deg,rgba(130,160,255,.16) 1px,transparent 1px);background-size:46px 46px;
+transform:perspective(480px) rotateX(64deg);transform-origin:50% 100%;-webkit-mask-image:linear-gradient(0deg,#000,transparent 85%);mask-image:linear-gradient(0deg,#000,transparent 85%)}
+
+/* panneaux de verre à bord iridescent qui suit le doigt / le curseur */
+.tt-box,.tt-cc,.tt-tile,.tt-vc,.tt-hero{position:relative;border:1px solid transparent;background:linear-gradient(160deg,rgba(26,30,72,.6),rgba(6,8,26,.78));box-shadow:0 22px 50px -26px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.06)}
+.tt-box,.tt-hero,.tt-cc{backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%)}
+.tt-box::before,.tt-cc::before,.tt-tile::before,.tt-hero::before,.tt-vc::before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;pointer-events:none;z-index:3;
+background:radial-gradient(200px circle at var(--mx,50%) var(--my,-60%),rgba(120,240,255,.95),rgba(150,100,255,.6) 38%,transparent 72%),linear-gradient(160deg,rgba(150,170,255,.4),rgba(150,170,255,.06) 42%,rgba(255,60,110,.28));
+-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.tt-vc{border:0}.tt-vc::before{inset:0}
+.tt-box:hover,.tt-tile:hover{border-color:transparent}
+.tt-vc:hover{transform:translateY(-4px);border-color:transparent;box-shadow:0 26px 50px -22px rgba(106,92,255,.7),0 0 0 1px rgba(56,225,255,.25)}
+.tt-th img{transition:transform .5s cubic-bezier(.2,.7,.2,1)}.tt-vc:hover .tt-th img{transform:scale(1.07)}
+.ch-hero{border-color:transparent!important;box-shadow:0 0 50px rgba(106,92,255,.28),0 22px 50px -26px rgba(0,0,0,.95)!important}
+.tt-hero{padding:34px 26px;border-radius:26px;box-shadow:0 0 60px rgba(106,92,255,.25),0 22px 50px -26px rgba(0,0,0,.95)}
+.tt-hero::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:2;background:linear-gradient(115deg,transparent 42%,rgba(120,240,255,.1) 50%,transparent 58%);background-size:260% 100%;animation:ttSweep 8s linear infinite}
+@keyframes ttSweep{from{background-position:130% 0}to{background-position:-130% 0}}
+.tt-hero h1{background:linear-gradient(95deg,#fff 10%,#b9a8ff 45%,#6fe9ff 75%,#ffe9a8);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tt-tile b{background:linear-gradient(90deg,#fff,#9be9ff);-webkit-background-clip:text;background-clip:text;color:transparent;font-variant-numeric:tabular-nums}
+
+/* titres numérotés façon HUD */
+.tt-main{counter-reset:ttsec}
+.tt h2{counter-increment:ttsec;position:relative;padding-left:46px}
+.tt h2::before{content:"0" counter(ttsec);position:absolute;left:0;top:50%;transform:translateY(-50%);font:700 11px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.14em;color:var(--cy);border:1px solid rgba(56,225,255,.4);border-radius:6px;padding:5px 6px;background:rgba(56,225,255,.08);text-shadow:0 0 10px rgba(56,225,255,.8)}
+
+/* en-tête */
+.tt-top{background:rgba(2,3,10,.6);backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%);border-bottom:0}
+.tt-top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,#6a5cff,#38e1ff,#ff2e63,transparent);opacity:.75}
+.tt-logo{text-shadow:0 0 18px rgba(138,107,255,.55)}
+.tt-nl.on{color:#fff;border-bottom-color:transparent;background:linear-gradient(180deg,rgba(106,92,255,.28),rgba(56,225,255,.05));box-shadow:inset 0 -2px 0 var(--cy)}.tt-nl.on svg{color:var(--cy)}
+.tt-ic,.tt-search.open{background:rgba(10,12,36,.7);border-color:var(--line)}
+
+/* boutons, champs, puces */
+.tt-btn{border-color:rgba(150,170,255,.28);background:linear-gradient(180deg,rgba(106,92,255,.2),rgba(106,92,255,.08))}
+.tt-btn:hover{border-color:var(--cy);box-shadow:var(--glow)}
+.tt-btn.red,.tt-pill.red{background:linear-gradient(135deg,#ff2e63,#ff6a3d);box-shadow:0 8px 26px rgba(255,46,99,.45),inset 0 1px 0 rgba(255,255,255,.35)}
+.tt-btn.gold{border-color:var(--gold);color:var(--gold2)}
+.tt input,.tt select,.tt textarea{background:rgba(4,6,22,.85);border-color:rgba(150,170,255,.22)}
+.tt input:focus,.tt select:focus,.tt textarea:focus{border-color:var(--cy);box-shadow:0 0 0 3px rgba(56,225,255,.2),0 0 22px rgba(106,92,255,.3)}
+.tt-chip{border-color:rgba(150,170,255,.22);background:rgba(106,92,255,.08)}.tt-chip.on{background:linear-gradient(135deg,#6a5cff,#ff2e63);box-shadow:0 6px 20px rgba(106,92,255,.45)}
+.tt ::selection{background:rgba(138,107,255,.5)}
+
+/* entrée en scène */
+.tt-main>*{animation:ttRise .65s cubic-bezier(.2,.7,.2,1) both}
+.tt-main>*:nth-child(2){animation-delay:.06s}.tt-main>*:nth-child(3){animation-delay:.12s}.tt-main>*:nth-child(4){animation-delay:.18s}.tt-main>*:nth-child(n+5){animation-delay:.24s}
+@keyframes ttRise{from{opacity:0;transform:translateY(14px)}}
+
+/* mobile : dock flottant */
+@media(max-width:900px){
+  .tt-main{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+  .tt-bn{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));border:1px solid rgba(150,170,255,.28);border-radius:26px;padding:6px;background:rgba(6,8,26,.78);backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);box-shadow:0 18px 40px -10px rgba(0,0,0,.85),0 0 32px rgba(106,92,255,.3)}
+  .tt-bn a{position:relative;border-radius:18px;transition:color .2s,background .2s}
+  .tt-bn a.on{color:#fff;background:linear-gradient(180deg,rgba(106,92,255,.38),rgba(56,225,255,.1))}
+  .tt-bn a.on::before{content:"";position:absolute;top:-1px;left:28%;right:28%;height:2px;border-radius:2px;background:linear-gradient(90deg,#6a5cff,#38e1ff);box-shadow:0 0 12px var(--cy)}
+  .tt-bn a.on svg{filter:drop-shadow(0 0 6px var(--cy))}
+}
+@media(prefers-reduced-motion:reduce){.tt::before,.tt-hero::after,.tt-main>*{animation:none!important}}
 `;

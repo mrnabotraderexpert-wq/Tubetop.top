@@ -3,7 +3,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import { Shell, Avatar, fmt } from "@/components/ui";
+import { Shell, Avatar, fmt, LaunchCta } from "@/components/ui";
 
 type Row = Record<string, any>;
 const ERR: Record<string, string> = {
@@ -97,6 +97,7 @@ function Inner() {
   const podium = rank.slice(0, 3);
   return (
     <Shell>
+      <LaunchCta />
       <div className="tt-box ch-hero">
         <span className="ch-tag">{c.status === "closed" || t.done ? "CHALLENGE TERMINÉ" : "CHALLENGE EN COURS"}</span>
         <h1 style={{ margin: "8px 0", fontSize: 26 }}>{c.title}</h1>
@@ -105,7 +106,6 @@ function Inner() {
         {open && <div className="ch-cd">{([["j", t.d], ["h", t.h], ["min", t.m], ["s", t.s]] as [string, number][]).map(([l, n]) => <div key={l}><b>{String(n).padStart(2, "0")}</b><span>{l}</span></div>)}</div>}
       </div>
 
-      <p style={{ margin: "8px 0" }}><a href="/lancer-un-defi/">Lancer mon propre défi</a> · <a href="/sponsoriser/">Sponsoriser un défi</a></p>
       <div className="tt-box" style={{ borderColor: "rgba(245,197,66,.5)" }}>
         <span className="crown-tag">CAGNOTTE PUBLIQUE</span>
         <div style={{ fontSize: 32, fontWeight: 800, margin: "8px 0 2px" }}>{Number(pool?.pool_total ?? 0).toLocaleString("fr-FR")} FCFA</div>

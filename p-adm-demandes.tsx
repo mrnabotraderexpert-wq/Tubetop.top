@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { Shell, AdminNav, fmt } from "@/components/ui";
+import { Shell, AdminNav, fmt, PayRef } from "@/components/ui";
 
 type Row = Record<string, any>;
 export default function AdminDemandes() {
@@ -59,7 +59,7 @@ export default function AdminDemandes() {
       <div className="tt-box"><b>Parts de lanceurs à payer ({gains.length})</b>
         {gains.map((g) => <div key={g.challenge_id} style={{ margin: "10px 0" }}>
           {names[g.user_id] ?? "lanceur"} · {fmt(Number(g.amount))} FCFA · {g.payout_address}
-          <div><button className="tt-btn" onClick={() => { const r = prompt("Référence du transfert effectué :"); if (r) run("tubetop_mark_launcher_paid", { p_challenge: g.challenge_id, p_reference: r }, "Marqué payé."); }}>Marquer payé</button></div></div>)}
+          <div><PayRef onConfirm={(r) => run("tubetop_mark_launcher_paid", { p_challenge: g.challenge_id, p_reference: r }, "Marqué payé.")} /></div></div>)}
       </div>
     </Shell>
   );

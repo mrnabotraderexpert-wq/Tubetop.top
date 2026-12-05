@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { Shell, AdminNav } from "@/components/ui";
+import { Shell, AdminNav, PayRef } from "@/components/ui";
 
 type Row = Record<string, any>;
 export default function AdminChallenges() {
@@ -45,7 +45,7 @@ export default function AdminChallenges() {
   async function setSt(id: string, st: string) { const { error } = await supabase.from("challenges").update({ status: st }).eq("id", id); setMsg(error ? error.message : ""); load(); }
   async function del(c: Row) { if (!confirm(`Supprimer le challenge « ${c.title} » et ses participations ?`)) return; const { error } = await supabase.from("challenges").delete().eq("id", c.id); setMsg(error ? error.message : "Challenge supprimé."); load(); }
   async function verify(id: string) { const { error } = await supabase.rpc("tubetop_verify_challenge_payout", { p_id: id }); setMsg(error ? error.message : "Propriété vérifiée."); load(); }
-  async function paid(id: string) { const r = prompt("Référence du transfert effectué :"); if (!r) return; const { error } = await supabase.rpc("tubetop_mark_challenge_payout_paid", { p_id: id, p_reference: r }); setMsg(error ? error.message : "Marqué payé."); load(); }
+  async function paid(id: string, r: string) { const { error } = await supabase.rpc("tubetop_mark_challenge_payout_paid", { p_id: id, p_reference: r }); setMsg(error ? error.message : "Marqué payé."); load(); }
   async function review(id: string, a: boolean) { const { error } = await supabase.rpc("tubetop_review_challenge_entry", { p_id: id, p_approve: a }); setMsg(error ? error.message : a ? "Participation validée." : "Participation refusée."); load(); }
 
   if (ok === undefined) return <Shell><p className="tt-msg">Chargement…</p></Shell>;
@@ -85,7 +85,7 @@ export default function AdminChallenges() {
             {p.paid_reference && <div style={{ fontSize: 12 }}>Réf. paiement : {p.paid_reference}</div>}</div>
           <span className={"tt-st " + (p.status === "paid" ? "approved" : "pending")}>{p.status === "paid" ? "Payé" : p.status === "to_pay" ? "À payer" : "Vérifier la propriété"}</span>
           {p.status === "verification" && <button className="tt-btn red" onClick={() => verify(p.id)}>Propriété vérifiée</button>}
-          {p.status === "to_pay" && <button className="tt-btn red" onClick={() => paid(p.id)}>Marquer payé</button>}
+          {p.status === "to_pay" && <PayRef onConfirm={(r) => paid(p.id, r)} />}
         </div>))}</>}
       <h2>Tous les challenges</h2>
       {list.map((c) => (

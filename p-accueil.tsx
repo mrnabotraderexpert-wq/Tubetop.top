@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { section, mostFollowed, newCreators, type Video, type Creator } from "@/lib/catalog";
 import { supabase } from "@/lib/supabase";
 import { CROWN_SRC } from "@/lib/crownImg";
-import { Shell, VideoCard, CreatorCard, Avatar, fmt, IcPlay, IcTrophy, IcCrown, IcClock, IcGift, IcTikTok, IcChart } from "@/components/ui";
+import { Shell, VideoCard, CreatorCard, Avatar, fmt, IcPlay, IcTrophy, IcCrown, IcClock, IcGift, IcTikTok, IcChart, LaunchCta } from "@/components/ui";
 
 const ROWS: [string, string, string][] = [
   ["global_trending", "Tendances", "Tendances"],
@@ -237,6 +237,7 @@ function HomeInner() {
       <style>{HOME_CSS}</style>
       <Hero king={heroCrown} />
       <ChallengeBanner c={chal} pool={chalPool} />
+      <LaunchCta compact />
 
       <div className="hm2">
         <section id="videos" className="hm-anchor" aria-label="Vidéos populaires">

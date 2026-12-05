@@ -10,15 +10,6 @@ type Cr = { id: string; handle: string; public_name: string; country_code: strin
 type V = { id: string; title: string; platform: "youtube" | "tiktok"; url: string; status: string; thumbnail_url: string | null };
 type Parsed = { platform: "youtube" | "tiktok"; external_id: string; url: string; is_short: boolean; thumbnail_url: string | null } | null;
 
-async function validTron(a: string) {
-  if (!/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(a)) return false;
-  const AL = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
-  let n = BigInt(0); for (const ch of a) n = n * BigInt(58) + BigInt(AL.indexOf(ch));
-  const hex = n.toString(16).padStart(50, "0"); const b = new Uint8Array(25);
-  for (let i = 0; i < 25; i++) b[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
-  const h = await crypto.subtle.digest("SHA-256", await crypto.subtle.digest("SHA-256", b.slice(0, 21)));
-  return b[0] === 0x41 && new Uint8Array(h).slice(0, 4).every((x, i) => x === b[21 + i]);
-}
 // Numéro malien à 8 chiffres (accepte +223, 00223, espaces, tirets)
 function phone8(v: string): string | null {
   let d = v.replace(/\D/g, "");
@@ -72,7 +63,7 @@ export default function MesContenus() {
   const [vids, setVids] = useState<V[]>([]);
   const [crown, setCrown] = useState(""); const [handle, setHandle] = useState(""); const [name, setName] = useState(""); const [bio, setBio] = useState("");
   const [link, setLink] = useState(""); const [title, setTitle] = useState("");
-  const [pay, setPay] = useState<any>(null); const [payUrl, setPayUrl] = useState(""); const [addr, setAddr] = useState(""); const [gains, setGains] = useState<any[]>([]); const [ref, setRef] = useState("");
+  const [pay, setPay] = useState<any>(null); const [payUrl, setPayUrl] = useState(""); const [addr, setAddr] = useState(""); const [gains, setGains] = useState<any[]>([])
   const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -158,15 +149,6 @@ export default function MesContenus() {
     const t = setInterval(async () => { await supabase.functions.invoke("crown-maya", { body: { action: "sync" } }); load(); }, 6000);
     return () => clearInterval(t);
   }, [payUrl, pay?.entry_status, load]);
-  async function requestEntry() {
-    setBusy(true); setMsg("");
-    const a = addr.trim();
-    if (pay?.currency !== "XOF" && !(await validTron(a))) { setBusy(false); return setMsg("Adresse USDT TRC20 invalide (elle commence par T, 34 caractères). Copiez-la depuis votre portefeuille."); }
-    const { error } = await supabase.rpc("tubetop_request_crown_entry", { p_reference: ref, p_address: a });
-    setBusy(false);
-    if (error) return setMsg(explain(error.message));
-    setRef(""); setMsg("Référence envoyée. Votre participation sera validée après vérification du paiement."); load();
-  }
   async function toggle(v: V) {
     const { error } = await supabase.from("videos").update({ status: v.status === "active" ? "hidden" : "active" }).eq("id", v.id);
     if (error) setMsg(explain(error.message)); else load();
@@ -218,18 +200,15 @@ export default function MesContenus() {
         {pay.entry_status === "approved"
           ? <span className="tt-st approved">Participation validée pour cette semaine</span>
           : <>
+            {pay.currency && pay.currency !== "XOF" && <p className="tt-msg" style={{ margin: 0 }}>Le paiement de la participation se fait uniquement par Maya-Pay (Orange Money ou Moov Money) et n’est pas encore disponible hors du Mali.</p>}
             <p style={{ margin: 0 }}>Montant : <b>1 000 FCFA (Orange Money ou Moov Money)</b></p>
             <input type="tel" inputMode="numeric" autoComplete="tel" placeholder="Votre numéro Orange/Moov pour recevoir vos gains (ex. 76 00 00 00)" value={addr} onChange={(e) => setAddr(e.target.value)} />
             <button className="tt-btn red" disabled={busy} onClick={payMaya}>{busy ? "Préparation…" : "Payer 1 000 FCFA avec Maya-Pay"}</button>
             {payUrl && <a className="tt-btn" href={payUrl} target="_blank" rel="noopener noreferrer">Ouvrir la page de paiement</a>}
             {pay.entry_status === "pending" && <span className="tt-st pending">En attente de la confirmation du paiement</span>}
             {pay.entry_status === "rejected" && <span className="tt-st rejected">Refusée{pay.rejection_reason ? ` : ${pay.rejection_reason}` : ""}</span>}
-            {pay.instructions && <details><summary style={{ cursor: "pointer" }}>Paiement manuel</summary>
-              <p style={{ wordBreak: "break-all" }}>Payer au : <b>{pay.instructions}</b></p>
-              <input placeholder="Référence de la transaction Mobile Money" value={ref} onChange={(e) => setRef(e.target.value)} />
-              <button className="tt-btn" disabled={busy} onClick={requestEntry}>J’ai payé (manuel)</button></details>}
           </>}
-        <small style={{ color: "var(--mut)" }}>La participation vaut pour la semaine en cours (lundi à dimanche) et se renouvelle chaque semaine. 70 % des participations sont reversés aux gagnants (Roi et Reine), 30 % à la plateforme. Les gains sont payés manuellement à l’adresse indiquée.</small>
+        <small style={{ color: "var(--mut)" }}>La participation vaut pour la semaine en cours (lundi à dimanche) et se renouvelle chaque semaine. 70 % des participations sont reversés aux gagnants (Roi et Reine), 30 % à la plateforme. Les gains sont envoyés au numéro indiqué.</small>
       </div></div>}
       <TikTokVideos creator={cr} onAdded={load} />
       <div className="tt-box"><div className="tt-form">

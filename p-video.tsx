@@ -39,15 +39,17 @@ function VideoInner() {
         {play
           ? (yt
               ? <iframe src={embedUrl(v)} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" style={{ aspectRatio: !v.is_short ? "16/9" : "9/16", maxHeight: "78vh" }} />
-              : <div style={{ maxWidth: 360, margin: "0 auto" }}>
+              : <div style={{ maxWidth: 400, margin: "0 auto" }}>
                   {/^\d+$/.test(v.external_id)
-                    ? <iframe src={`https://www.tiktok.com/player/v1/${v.external_id}?autoplay=1&controls=1&progress_bar=1&play_button=1&volume_control=1&fullscreen_button=1&timestamp=0&music_info=0&description=0&rel=0&closed_caption=0&native_context_menu=0`} title={v.title} allow="fullscreen; autoplay; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" style={{ width: "100%", aspectRatio: "9/16", maxHeight: "74vh", border: 0, borderRadius: 18, background: "#000", boxShadow: "var(--glow)" }} />
-                    : <p className="tt-msg">Identifiant TikTok invalide : utilisez « Ouvrir l’original » ci-dessous.</p>}
+                    ? <iframe src={`https://www.tiktok.com/player/v1/${v.external_id}?music_info=1&description=1&rel=0`} allow="fullscreen; autoplay; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" style={{ width: "100%", height: 580, border: 0, borderRadius: 12, background: "#000" }} />
+                    : <p className="tt-msg">Identifiant TikTok invalide : utilisez « Ouvrir sur TikTok ».</p>}
+                  <a className="tt-btn red" style={{ display: "flex", justifyContent: "center", marginTop: 10 }} href={v.url} target="_blank" rel="noopener noreferrer">Ouvrir sur TikTok</a>
+                  <p style={{ color: "var(--mut)", fontSize: 12, textAlign: "center", margin: "8px 0 0" }}>Si la vidéo ne s’affiche pas, c’est que le créateur ou ta connexion bloque l’intégration TikTok.</p>
                 </div>)
           : <div className="tt-th" style={{ aspectRatio: yt ? "16/9" : "9/16", maxHeight: "70vh", maxWidth: yt ? undefined : 360, margin: "0 auto", borderRadius: 14, overflow: "hidden" }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {v.thumbnail_url && <img src={v.thumbnail_url} alt="" />}
-              <button className="tt-btn red" style={{ position: "relative" }} onClick={() => { setPlay(true); track("embedded_play", v.creator_id, v.id); setV((p) => p ? { ...p, views: (p.views ?? 0) + 1 } : p); }}>Lire la vidéo</button>
+              <button className="tt-btn red" style={{ position: "relative" }} onClick={() => { setPlay(true); track("embedded_play", v.creator_id, v.id); setV((p) => p ? { ...p, views: (p.views ?? 0) + 1 } : p); }}>Lire dans le lecteur officiel</button>
             </div>}
         <h1 style={{ fontSize: 22, margin: "14px 0 6px" }}>{v.title}</h1>
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
@@ -58,11 +60,11 @@ function VideoInner() {
           {c && <Link className="tt-btn" href={`/creator?h=${encodeURIComponent(c.handle)}`}>Profil</Link>}
           <a className="tt-btn" href={v.url} target="_blank" rel="noopener noreferrer" onClick={() => track(yt ? "outbound_youtube" : "outbound_tiktok", v.creator_id, v.id)}>Ouvrir l’original</a>
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 8, margin: "12px 0" }}>
+        <div style={{ display: "flex", gap: 8, margin: "12px 0", flexWrap: "wrap" }}>
           <span className="tt-btn" aria-label="Nombre de vues" style={{ cursor: "default" }}><IcEye />{fmt(v.views ?? 0)} vues</span>
           <button className={"tt-btn" + (liked ? " gold" : "")} onClick={like} aria-pressed={liked}><IcLike />{liked ? "Aimé" : "J’aime"} · {fmt(v.likes ?? 0)}</button>
           {c && <button className="tt-btn" onClick={() => share(v.creator_id)}><IcShare />Partager · {fmt(v.shares ?? 0)}</button>}
-          {note && <span className="tt-msg" style={{ margin: 0, gridColumn: "1 / -1" }}>{note}</span>}
+          {note && <span className="tt-msg" style={{ margin: 0 }}>{note}</span>}
         </div>
         {c && <PromoLinks creatorId={c.id} />}
         <p style={{ color: "var(--mut)", fontSize: 12 }}>Un problème avec ce contenu ? <a style={{ textDecoration: "underline" }} href={`mailto:techmalibko@gmail.com?subject=Signalement%20${v.id}`}>Signaler ou demander un retrait</a>.</p>
