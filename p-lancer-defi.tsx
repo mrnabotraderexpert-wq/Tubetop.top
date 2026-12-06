@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { Shell, fmt } from "@/components/ui";
+import { Shell, fmt, ImageUpload } from "@/components/ui";
 
 type Row = Record<string, any>;
 const ERR: Record<string, string> = {
@@ -19,6 +19,7 @@ export default function LancerDefi() {
   const [logged, setLogged] = useState<boolean | undefined>(undefined);
   const [title, setTitle] = useState(""); const [desc, setDesc] = useState(""); const [sa, setSa] = useState(""); const [ea, setEa] = useState("");
   const [fee, setFee] = useState("1000"); const [addr, setAddr] = useState(""); const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
+  const [img, setImg] = useState(""); const [vlink, setVlink] = useState("");
   const [pay, setPay] = useState<Row>({}); const [mine, setMine] = useState<Row[]>([]); const [gains, setGains] = useState<Row[]>([]);
 
   const load = useCallback(async () => {
@@ -41,7 +42,9 @@ export default function LancerDefi() {
     setBusy(true); setMsg("");
     const { data, error } = await supabase.rpc("tubetop_request_challenge", { p_title: title, p_description: desc, p_starts: sa ? new Date(sa).toISOString() : null, p_ends: ea ? new Date(ea).toISOString() : null, p_entry_fee: Number(fee), p_address: addr });
     if (error) { setBusy(false); return setMsg(ERR[error.message] ?? "Demande impossible pour le moment."); }
-    setTitle(""); setDesc(""); load();
+    const media = await supabase.rpc("tubetop_set_challenge_media", { p_id: (data as Row).id, p_image: img || null, p_video: vlink.trim() || null });
+    if (media.error) setMsg("Défi créé, mais l’image ou la vidéo n’ont pas pu être enregistrés.");
+    setTitle(""); setDesc(""); setImg(""); setVlink(""); load();
     await payLaunch((data as Row).id);
     setBusy(false);
   }
@@ -67,6 +70,8 @@ export default function LancerDefi() {
           <label style={{ fontSize: 12, color: "var(--mut)" }}>Début<input type="datetime-local" value={sa} onChange={(e) => setSa(e.target.value)} /></label>
           <label style={{ fontSize: 12, color: "var(--mut)" }}>Fin (31 jours maximum)<input type="datetime-local" value={ea} onChange={(e) => setEa(e.target.value)} /></label>
           <label style={{ fontSize: 12, color: "var(--mut)" }}>Frais de participation en FCFA (500 à 10 000)<input type="number" min={500} max={10000} value={fee} onChange={(e) => setFee(e.target.value)} /></label>
+          <ImageUpload value={img} onChange={setImg} label="Ajouter une image du défi" />
+          <label style={{ fontSize: 12, color: "var(--mut)" }}>Vidéo du défi (facultatif) : lien d’une vidéo TikTok ou YouTube qui présente votre défi<input placeholder="https://www.tiktok.com/@vous/video/…" maxLength={300} value={vlink} onChange={(e) => setVlink(e.target.value)} /></label>
           <input placeholder="Votre numéro mobile money pour recevoir vos 20 %" maxLength={120} value={addr} onChange={(e) => setAddr(e.target.value)} />
           {title.trim().length >= 3 && Number(fee) >= 500 && sa && ea && new Date(ea) > new Date(sa) && (
             <div className="tt-box" style={{ margin: 0, padding: 12 }}>

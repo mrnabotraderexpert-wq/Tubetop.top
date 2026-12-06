@@ -16,7 +16,7 @@ const ERR: Record<string, string> = {
   login_required: "Connectez-vous d’abord.",
   consent_required: "Cochez la case de certification avant de continuer.",
   mali_only: "Ce challenge est réservé aux créateurs du Mali.",
-  tiktok_required: "Connectez votre compte TikTok (onglet Contenus) pour participer : votre score est calculé sur vos statistiques TikTok.",
+  tiktok_required: "Ajoutez votre vidéo TikTok par son lien dans « Mes contenus » (ou connectez TikTok) : votre score est calculé sur ses statistiques TikTok.",
   video_not_in_tiktok: "Choisissez une vidéo TikTok issue de votre compte connecté, puis actualisez vos vidéos TikTok.",
   payment_required: "Ce challenge est payant : utilisez le bouton de paiement.",
   bad_address: "Numéro de réception invalide : saisissez votre numéro Orange ou Moov Money à 8 chiffres (ex. 76 00 00 00).",
@@ -106,7 +106,10 @@ function Inner() {
       <div className="tt-box ch-hero">
         <span className="ch-tag">{c.status === "closed" || t.done ? "CHALLENGE TERMINÉ" : "CHALLENGE EN COURS"}</span>
         <h1 style={{ margin: "8px 0", fontSize: 26 }}>{c.title}</h1>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {c.image_url && <img className="ch-img" src={c.image_url} alt="" loading="lazy" />}
         {c.description && <p style={{ color: "#dfe3ee", whiteSpace: "pre-line" }}>{c.description}</p>}
+        {c.video_url && <ChallengeVideo url={c.video_url} />}
         <p style={{ margin: "6px 0" }}>Participation : <b>{fee(c.entry_fee)}</b>{c.prize_text ? <> · Récompense : <b>{c.prize_text}</b></> : null}</p>
         {open && <div className="ch-cd">{([["j", t.d], ["h", t.h], ["min", t.m], ["s", t.s]] as [string, number][]).map(([l, n]) => <div key={l}><b>{String(n).padStart(2, "0")}</b><span>{l}</span></div>)}</div>}
       </div>
@@ -126,7 +129,7 @@ function Inner() {
             : <>
               {mine && mine.status === "pending" && <span className="tt-st pending">En attente de la confirmation du paiement</span>}
               {vids.filter((v) => tts[v.id]).length === 0
-                ? <><p className="tt-msg" style={{ margin: 0 }}>Aucune vidéo TikTok synchronisée. Connectez votre compte TikTok et actualisez vos vidéos pour pouvoir en choisir une.</p><Link className="tt-btn" href="/dashboard/contenus">Mes contenus</Link></>
+                ? <><p className="tt-msg" style={{ margin: 0 }}>Aucune vidéo TikTok avec statistiques. Dans « Mes contenus », ajoutez le lien de votre vidéo TikTok (sans connexion TikTok nécessaire) ou connectez TikTok.</p><Link className="tt-btn" href="/dashboard/contenus">Mes contenus</Link></>
                 : <div className="tt-pick" role="radiogroup" aria-label="Choisir ma vidéo">
                     {vids.filter((v) => tts[v.id]).map((v) => {
                       const s = tts[v.id];
@@ -180,6 +183,24 @@ function Inner() {
       {list.length > 1 && <><h2>Autres challenges</h2><div className="tt-box">{list.filter((x) => x.id !== c.id).map((x) => (
         <Link key={x.id} href={`/challenge?id=${x.id}`} className="rk-row" style={{ textDecoration: "none", color: "inherit" }}><b style={{ flex: 1 }}>{x.title}</b><span className={"tt-st " + (x.status === "active" ? "approved" : "pending")}>{x.status === "active" ? "En cours" : "Terminé"}</span></Link>))}</div></>}
     </Shell>
+  );
+}
+
+// Vidéo de présentation du défi (TikTok ou YouTube), affichée avec le lecteur officiel
+function ChallengeVideo({ url }: { url: string }) {
+  let src: string | null = null; let tall = false;
+  try {
+    const u = new URL(url); const h = u.hostname.replace(/^www\.|^m\./, "");
+    if (h === "tiktok.com") { const m = u.pathname.match(/\/video\/(\d+)/); if (m) { src = `https://www.tiktok.com/embed/v2/${m[1]}`; tall = true; } }
+    else if (h === "youtu.be") src = `https://www.youtube.com/embed/${u.pathname.slice(1)}`;
+    else if (h === "youtube.com") { const id = u.searchParams.get("v") ?? u.pathname.match(/\/(?:shorts|embed)\/([\w-]{6,})/)?.[1]; if (id) src = `https://www.youtube.com/embed/${id}`; }
+  } catch { /* lien invalide */ }
+  if (!src) return <p style={{ margin: "10px 0" }}><a className="tt-btn" href={url} target="_blank" rel="noopener noreferrer nofollow">Voir la vidéo du défi</a></p>;
+  return (
+    <div style={{ margin: "10px 0", display: "flex", justifyContent: "center" }}>
+      <iframe title="Vidéo du défi" src={src} loading="lazy" allow="fullscreen; encrypted-media" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"
+        style={{ width: "100%", maxWidth: tall ? 325 : 640, height: tall ? 575 : undefined, aspectRatio: tall ? undefined : "16 / 9", border: 0, borderRadius: 14 }} />
+    </div>
   );
 }
 

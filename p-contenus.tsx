@@ -118,13 +118,29 @@ export default function MesContenus() {
     let t = title.trim(); let thumb = p.thumbnail_url;
     if (!t || !thumb) { const info = await lookupTitle(p); if (info) { t = t || info.title || ""; thumb = thumb || info.thumb; } }
     if (!t) { setBusy(false); return setMsg("Titre introuvable automatiquement : saisissez le titre de la vidéo ci-dessus."); }
-    const { error } = await supabase.from("videos").insert({
+    const { data: ins, error } = await supabase.from("videos").insert({
       creator_id: cr.id, platform: p.platform, external_id: p.external_id, url: p.url, title: t.slice(0, 200),
       thumbnail_url: thumb, is_short: p.is_short, country_code: cr.country_code, status: "active",
-    });
+    }).select("id").single();
+    if (error) { setBusy(false); return setMsg(explain(error.message)); }
+    let note = "Vidéo ajoutée au catalogue.";
+    if (p.platform === "tiktok" && ins) { const r = await linkStats(ins.id); note += r.ok ? ` Statistiques TikTok lues : ${fmt(r.views)} vues, ${fmt(r.likes)} j’aime, ${fmt(r.shares)} partages.` : ` Statistiques non lues : ${r.msg}`; }
     setBusy(false);
-    if (error) return setMsg(explain(error.message));
-    setLink(""); setTitle(""); setMsg("Vidéo ajoutée au catalogue."); load();
+    setLink(""); setTitle(""); setMsg(note); load();
+  }
+  // Statistiques TikTok lues à partir du simple lien de la vidéo (sans connexion TikTok)
+  const LS: Record<string, string> = { tiktok_blocked: "TikTok n’a pas répondu pour le moment, réessayez plus tard.", video_not_found: "TikTok ne trouve pas cette vidéo (privée ou supprimée ?).", video_taken: "Cette vidéo est déjà liée à un autre compte.", video_mismatch: "Le lien ne correspond pas à cette vidéo.", forbidden: "Cette vidéo n’est pas la vôtre." };
+  async function linkStats(id: string): Promise<{ ok: boolean; views: number; likes: number; shares: number; msg: string }> {
+    const { data, error } = await supabase.functions.invoke("tiktok-link-stats", { body: { action: "refresh", video_id: id } });
+    if (!error && data?.ok) return { ok: true, views: Number(data.views ?? 0), likes: Number(data.likes ?? 0), shares: Number(data.shares ?? 0), msg: "" };
+    let code = data?.error as string | undefined;
+    if (!code) { try { code = (await (error as any).context.json()).error; } catch { /* inconnu */ } }
+    return { ok: false, views: 0, likes: 0, shares: 0, msg: LS[code ?? ""] ?? "lecture impossible pour le moment." };
+  }
+  async function refreshStats(v: V) {
+    setMsg("Lecture des statistiques TikTok…");
+    const r = await linkStats(v.id);
+    setMsg(r.ok ? `Statistiques actualisées : ${fmt(r.views)} vues, ${fmt(r.likes)} j’aime, ${fmt(r.shares)} partages.` : `Statistiques non lues : ${r.msg}`);
   }
   async function setCrownCat(v: string) {
     if (!cr) return;
@@ -218,11 +234,12 @@ export default function MesContenus() {
         <input placeholder="Titre (facultatif : rempli automatiquement si possible)" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
         <button className="tt-btn red" disabled={busy} onClick={addVideo}>{busy ? "Ajout…" : "Ajouter au catalogue"}</button>
         <p className="tt-msg" style={{ margin: 0 }}>{msg}</p>
-        <small style={{ color: "var(--mut)" }}>La vidéo reste hébergée sur YouTube ou TikTok et s’affiche avec leur lecteur officiel. N’ajoutez que vos propres contenus. Elle est publiée immédiatement ; TUBETOP peut la retirer en cas de signalement.</small>
+        <small style={{ color: "var(--mut)" }}>Vidéo TikTok : ses statistiques (vues, j’aime, partages) sont lues automatiquement à partir du lien, sans connexion TikTok. La vidéo reste hébergée sur YouTube ou TikTok et s’affiche avec leur lecteur officiel. N’ajoutez que vos propres contenus. Elle est publiée immédiatement ; TUBETOP peut la retirer en cas de signalement.</small>
       </div></div>
       {vids.map((v) => <div className="tt-box" key={v.id} style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
         <div style={{ flex: 1, minWidth: 180 }}><b>{v.title}</b><div style={{ color: "var(--mut)", fontSize: 12 }}>{v.platform === "youtube" ? "YouTube" : "TikTok"}</div></div>
         <span className={"tt-st " + (v.status === "active" ? "approved" : "pending")}>{v.status === "active" ? "Publié" : v.status === "hidden" ? "Masqué" : "Retiré"}</span>
+        {v.platform === "tiktok" && <button className="tt-btn" onClick={() => refreshStats(v)}>Actualiser les stats</button>}
         {(v.status === "active" || v.status === "hidden") && <button className="tt-btn" onClick={() => toggle(v)}>{v.status === "active" ? "Masquer" : "Publier"}</button>}
         <button className="tt-btn" onClick={() => del(v)}>Supprimer</button>
       </div>)}

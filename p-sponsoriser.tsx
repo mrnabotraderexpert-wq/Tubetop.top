@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { Shell, fmt } from "@/components/ui";
+import { Shell, fmt, ImageUpload } from "@/components/ui";
 
 type Row = Record<string, any>;
 const ERR: Record<string, string> = {
@@ -62,7 +62,8 @@ export default function Sponsoriser() {
       </small></div>
         <div className="tt-box"><div className="tt-form">
           <input placeholder="Nom du sponsor" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
-          <input placeholder="Adresse du logo (https://…)" maxLength={500} value={logo} onChange={(e) => setLogo(e.target.value)} />
+          <ImageUpload bucket="tubetop-sponsors" value={logo} onChange={setLogo} label="Envoyer mon logo" />
+          <input placeholder="… ou adresse du logo (https://…)" maxLength={500} value={logo} onChange={(e) => setLogo(e.target.value)} />
           <input placeholder="Lien du site (https://…)" maxLength={500} value={link} onChange={(e) => setLink(e.target.value)} />
           <label style={{ fontSize: 12, color: "var(--mut)" }}>Montant en FCFA (minimum {fmt(min)})<input type="number" min={min} value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
           <select value={ch} onChange={(e) => setCh(e.target.value)}><option value="">Sponsoring général du site</option>{chs.map((c) => <option key={c.id} value={c.id}>Ajouter à la cagnotte : {c.title}</option>)}</select>

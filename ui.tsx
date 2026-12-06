@@ -53,6 +53,44 @@ export function Logo({ size = 28 }: { size?: number }) {
   );
 }
 
+/* Envoi d'une image (réduite à 1280 px, JPEG) vers le stockage Supabase */
+async function shrinkImage(f: File): Promise<Blob> {
+  const url = URL.createObjectURL(f);
+  try {
+    const img: HTMLImageElement = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
+    const k = Math.min(1, 1280 / Math.max(img.width, img.height));
+    const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise((ok, ko) => c.toBlob((b) => (b ? ok(b) : ko(new Error("blob"))), "image/jpeg", 0.82));
+  } finally { URL.revokeObjectURL(url); }
+}
+export function ImageUpload({ bucket = "tubetop-banners", value, onChange, label = "Ajouter une image" }: { bucket?: "tubetop-banners" | "tubetop-sponsors"; value: string; onChange: (url: string) => void; label?: string }) {
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  async function pick(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0]; e.target.value = "";
+    if (!f) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { setErr("Image JPEG, PNG ou WebP uniquement."); return; }
+    setBusy(true); setErr("");
+    try {
+      const { data: s } = await supabase.auth.getSession();
+      const uid = s.session?.user.id; if (!uid) throw new Error("login");
+      const blob = await shrinkImage(f);
+      const path = `${uid}/img-${Date.now()}.jpg`;
+      const { error } = await supabase.storage.from(bucket).upload(path, blob, { contentType: "image/jpeg", upsert: false });
+      if (error) throw error;
+      onChange(supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl);
+    } catch { setErr("Envoi impossible : reconnectez-vous ou choisissez une image plus légère."); }
+    setBusy(false);
+  }
+  return (
+    <div className="tt-up">
+      {value && <div className="tt-up-pv">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={value} alt="" /><button type="button" className="tt-btn" onClick={() => onChange("")}>Retirer l’image</button></div>}
+      <label className="tt-btn">{busy ? "Envoi…" : value ? "Changer l’image" : label}<input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={pick} disabled={busy} /></label>
+      {err && <small className="tt-msg" style={{ margin: 0 }}>{err}</small>}
+    </div>
+  );
+}
+
 /* Notifications dans le site (paiement confirmé, défi publié, participation validée, gain) */
 export function NotifBell({ onNavigate }: { onNavigate?: () => void }) {
   const [rows, setRows] = useState<{ id: string; title: string; body: string | null; read_at: string | null; created_at: string }[]>([]);
@@ -555,5 +593,12 @@ background:radial-gradient(200px circle at var(--mx,50%) var(--my,-60%),rgba(120
 .tt.lite::before{animation:none}.tt.lite::after{display:none}
 .tt.lite .tt-box,.tt.lite .tt-hero,.tt.lite .tt-cc,.tt.lite .tt-top,.tt.lite .tt-bn{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 .tt.lite .tt-main>*,.tt.lite .tt-hero::after,.tt.lite .tt-launch::before,.tt.lite .tt-launch-btn::after{animation:none!important}
+/* Envoi d'image */
+.tt-up{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.tt-up-pv{display:flex;flex-direction:column;gap:8px;width:100%}
+.tt-up-pv img{width:100%;max-height:180px;object-fit:cover;border-radius:14px;border:1px solid var(--line)}
+.ch-img{width:100%;max-height:220px;object-fit:cover;border-radius:14px;margin:10px 0}
+.ch-links{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
+.ch-links a{display:inline-flex;align-items:center;padding:8px 12px;border-radius:999px;border:1px solid rgba(56,225,255,.4);background:rgba(56,225,255,.08);color:var(--cy);font-weight:600;font-size:13px}
 @media(prefers-reduced-motion:reduce){.tt::before,.tt-hero::after,.tt-main>*{animation:none!important}}
 `;
