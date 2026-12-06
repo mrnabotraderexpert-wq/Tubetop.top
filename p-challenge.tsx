@@ -16,6 +16,8 @@ const ERR: Record<string, string> = {
   login_required: "Connectez-vous d’abord.",
   consent_required: "Cochez la case de certification avant de continuer.",
   mali_only: "Ce challenge est réservé aux créateurs du Mali.",
+  tiktok_required: "Connectez votre compte TikTok (onglet Contenus) pour participer : votre score est calculé sur vos statistiques TikTok.",
+  video_not_in_tiktok: "Choisissez une vidéo TikTok issue de votre compte connecté, puis actualisez vos vidéos TikTok.",
   payment_required: "Ce challenge est payant : utilisez le bouton de paiement.",
   bad_address: "Numéro de réception invalide : saisissez votre numéro Orange ou Moov Money à 8 chiffres (ex. 76 00 00 00).",
   maya_bad_response: "Le service de paiement ne répond pas correctement. Réessayez dans un instant.",
@@ -40,7 +42,7 @@ function Inner() {
   const [list, setList] = useState<Row[] | undefined>(undefined); const [rank, setRank] = useState<Row[]>([]);
   const [uid, setUid] = useState<string | null>(null); const [vids, setVids] = useState<Row[]>([]); const [mine, setMine] = useState<Row | null>(null);
   const [pool, setPool] = useState<Row | null>(null); const [addr, setAddr] = useState(""); const [consent, setConsent] = useState(false); const [payUrl, setPayUrl] = useState(""); const [gains, setGains] = useState<Row[]>([]);
-  const [vid, setVid] = useState(""); const [ref, setRef] = useState(""); const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
+  const [tts, setTts] = useState<Record<string, Row>>({}); const [vid, setVid] = useState(""); const [ref, setRef] = useState(""); const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
 
   const c = list?.find((x) => x.id === wanted) ?? list?.find((x) => x.status === "active") ?? list?.[0];
 
@@ -59,7 +61,10 @@ function Inner() {
     const { data: e } = await supabase.from("challenge_entries").select("status").eq("challenge_id", c.id).eq("user_id", u).maybeSingle(); setMine(e as Row | null);
     const { data: g } = await supabase.from("challenge_payouts").select("rank,amount,status").eq("challenge_id", c.id).eq("user_id", u); setGains((g ?? []) as Row[]);
     const { data: cr } = await supabase.from("creator_profiles").select("id").eq("user_id", u).maybeSingle();
-    if (cr) { const { data: v } = await supabase.from("videos").select("id,title").eq("creator_id", cr.id).eq("status", "active").order("created_at", { ascending: false }); setVids((v ?? []) as Row[]); }
+    if (cr) { const { data: v } = await supabase.from("videos").select("id,title,thumbnail_url,platform").eq("creator_id", cr.id).eq("status", "active").order("created_at", { ascending: false }); setVids((v ?? []) as Row[]);
+      const ids = (v ?? []).filter((x: Row) => x.platform === "tiktok").map((x: Row) => x.id);
+      if (ids.length) { const { data: st } = await supabase.rpc("tubetop_tiktok_video_stats", { p_video_ids: ids }); setTts(Object.fromEntries((st ?? []).map((s: Row) => [s.video_id, s]))); }
+    }
   }, [c?.id]);
   useEffect(() => { loadChallenge(); const t = setInterval(loadChallenge, 30000); return () => clearInterval(t); }, [loadChallenge]);
 
@@ -120,7 +125,22 @@ function Inner() {
             : vids.length === 0 ? <><p className="tt-msg" style={{ margin: 0 }}>Ajoutez d’abord une vidéo dans votre espace créateur.</p><Link className="tt-btn" href="/dashboard/contenus">Mes contenus</Link></>
             : <>
               {mine && mine.status === "pending" && <span className="tt-st pending">En attente de la confirmation du paiement</span>}
-              <select value={vid} onChange={(e) => setVid(e.target.value)}><option value="">Choisir ma vidéo</option>{vids.map((v) => <option key={v.id} value={v.id}>{v.title}</option>)}</select>
+              {vids.filter((v) => tts[v.id]).length === 0
+                ? <><p className="tt-msg" style={{ margin: 0 }}>Aucune vidéo TikTok synchronisée. Connectez votre compte TikTok et actualisez vos vidéos pour pouvoir en choisir une.</p><Link className="tt-btn" href="/dashboard/contenus">Mes contenus</Link></>
+                : <div className="tt-pick" role="radiogroup" aria-label="Choisir ma vidéo">
+                    {vids.filter((v) => tts[v.id]).map((v) => {
+                      const s = tts[v.id];
+                      return (
+                        <button type="button" key={v.id} role="radio" aria-checked={vid === v.id} className={"tt-pick-it" + (vid === v.id ? " on" : "")} onClick={() => setVid(v.id)}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          {v.thumbnail_url ? <img src={v.thumbnail_url} alt="" loading="lazy" /> : <span className="ph" />}
+                          <b>{v.title}</b>
+                          <small>{fmt(Number(s.views))} vues · {fmt(Number(s.likes))} j’aime · {fmt(Number(s.shares))} partages</small>
+                          {vid === v.id && <i className="ck" aria-hidden="true">Choisie</i>}
+                        </button>
+                      );
+                    })}
+                  </div>}
               <input type="tel" inputMode="numeric" autoComplete="tel" placeholder="Votre numéro Orange/Moov pour recevoir vos gains (ex. 76 00 00 00)" value={addr} onChange={(e) => setAddr(e.target.value)} />
               <label style={{ flexDirection: "row", alignItems: "flex-start", gap: 10, fontSize: 13, color: "#dfe3ee" }}>
                 <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} style={{ marginTop: 3 }} />
@@ -135,6 +155,7 @@ function Inner() {
       {gains.length > 0 && <div className="tt-box"><b>Mes gains</b>{gains.map((g) => <div key={g.rank} style={{ fontSize: 13, marginTop: 6 }}>Place {g.rank} : {Number(g.amount).toLocaleString("fr-FR")} FCFA. {g.status === "paid" ? "Payé." : g.status === "to_pay" ? "Propriété vérifiée, paiement en cours." : "Vérification de la propriété en cours."}</div>)}</div>}
 
       <h2>Classement</h2>
+      <small style={{ color: "var(--mut)", display: "block", margin: "-4px 0 8px" }}>Score = vues + 3 × j’aime + 5 × partages TikTok gagnés pendant le défi, actualisés automatiquement toutes les 30 minutes.</small>
       {rank.length === 0 && <p className="tt-msg">Aucun participant validé pour le moment.</p>}
       {podium.length > 0 && <div className="tt-cr">{podium.map((r) => (
         <Link key={r.video_id} href={`/video?id=${r.video_id}`} className="crown-card" style={{ borderColor: r.rank === 1 ? "#f5c542" : r.rank === 2 ? "#cfd6e4" : "#c98a52" }}>

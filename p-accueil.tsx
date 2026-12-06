@@ -258,7 +258,7 @@ function HomeInner() {
               <div className="rk-bar"><i style={{ width: `${Math.max(4, (Number(r.score) / maxScore) * 100)}%` }} /></div></div>
             <span className="cr">{i < 3 && <IcCrown s={22} />}</span>
           </Link>)}
-          <small style={{ color: "var(--mut)", display: "block", marginTop: 10 }}>Classement automatique (lundi à dimanche) : vues, j’aime et partages faits sur TUBETOP.</small>
+          <small style={{ color: "var(--mut)", display: "block", marginTop: 10 }}>Classement automatique (lundi à dimanche) : vues, j’aime et partages TikTok de la semaine, actualisés toutes les 30 minutes.</small>
         </section>
       </div>
 

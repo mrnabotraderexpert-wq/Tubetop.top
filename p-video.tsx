@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { getVideo, embedUrl, track, type Video } from "@/lib/catalog";
 import { supabase } from "@/lib/supabase";
-import { Shell, Avatar, LISTING_LABEL, fmt, IcLike, IcShare, IcEye } from "@/components/ui";
+import { Shell, Avatar, LISTING_LABEL, fmt, IcLike, IcShare, IcEye, TTPanel } from "@/components/ui";
 import PromoLinks from "@/components/PromoLinks";
 
 function VideoInner() {
@@ -60,10 +60,11 @@ function VideoInner() {
           {c && <Link className="tt-btn" href={`/creator?h=${encodeURIComponent(c.handle)}`}>Profil</Link>}
           <a className="tt-btn" href={v.url} target="_blank" rel="noopener noreferrer" onClick={() => track(yt ? "outbound_youtube" : "outbound_tiktok", v.creator_id, v.id)}>Ouvrir l’original</a>
         </div>
+        {v.tt && <TTPanel s={v.tt} />}
         <div style={{ display: "flex", gap: 8, margin: "12px 0", flexWrap: "wrap" }}>
-          <span className="tt-btn" aria-label="Nombre de vues" style={{ cursor: "default" }}><IcEye />{fmt(v.views ?? 0)} vues</span>
-          <button className={"tt-btn" + (liked ? " gold" : "")} onClick={like} aria-pressed={liked}><IcLike />{liked ? "Aimé" : "J’aime"} · {fmt(v.likes ?? 0)}</button>
-          {c && <button className="tt-btn" onClick={() => share(v.creator_id)}><IcShare />Partager · {fmt(v.shares ?? 0)}</button>}
+          {!v.tt && <span className="tt-btn" aria-label="Nombre de vues" style={{ cursor: "default" }}><IcEye />{fmt(v.views ?? 0)} vues</span>}
+          <button className={"tt-btn" + (liked ? " gold" : "")} onClick={like} aria-pressed={liked}><IcLike />{liked ? "Aimé" : "J’aime"}{v.tt ? "" : ` · ${fmt(v.likes ?? 0)}`}</button>
+          {c && <button className="tt-btn" onClick={() => share(v.creator_id)}><IcShare />Partager{v.tt ? "" : ` · ${fmt(v.shares ?? 0)}`}</button>}
           {note && <span className="tt-msg" style={{ margin: 0 }}>{note}</span>}
         </div>
         {c && <PromoLinks creatorId={c.id} />}

@@ -27,6 +27,7 @@ const ERR: Record<string, string> = {
   reference_too_short: "Référence trop courte : collez la référence complète de votre paiement.",
   maya_not_configured: "Le paiement automatique n’est pas encore ouvert. Réessayez plus tard.",
   mali_only: "La couronne est réservée aux créateurs du Mali.",
+  tiktok_required: "Connectez d’abord votre compte TikTok : votre score est calculé sur vos statistiques TikTok.",
   bad_address: "Numéro de réception invalide : saisissez votre numéro Orange ou Moov Money à 8 chiffres (ex. 76 00 00 00).",
   no_creator_profile: "Créez d’abord votre profil créateur.",
   login_required: "Votre session a expiré : reconnectez-vous.",

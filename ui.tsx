@@ -52,10 +52,42 @@ export function Logo({ size = 28 }: { size?: number }) {
   );
 }
 
+/* Panneau d'affichage des données TikTok officielles (vues, j'aime, commentaires, partages) */
+type TTS = { views: number; likes: number; comments: number; shares: number; synced_at: string | null };
+function ago(iso: string | null) {
+  if (!iso) return "";
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (m < 2) return "à l’instant";
+  if (m < 60) return `il y a ${m} min`;
+  if (m < 1440) return `il y a ${Math.round(m / 60)} h`;
+  return `il y a ${Math.round(m / 1440)} j`;
+}
+export function TTPanel({ s, mini = false }: { s: TTS; mini?: boolean }) {
+  if (mini) {
+    return (
+      <div className="tt-ttp mini" aria-label="Données TikTok">
+        <span className="tt-ttp-src"><i />TikTok</span>
+        <span className="v"><IcEye /><b>{fmt(s.views)}</b></span>
+        <span className="l"><IcLike /><b>{fmt(s.likes)}</b></span>
+        <span className="s"><IcShare /><b>{fmt(s.shares)}</b></span>
+      </div>
+    );
+  }
+  const cells: [string, string, number][] = [["VUES", "v", s.views], ["J’AIME", "l", s.likes], ["COMMENTAIRES", "c", s.comments], ["PARTAGES", "s", s.shares]];
+  return (
+    <section className="tt-ttp" aria-label="Données TikTok officielles">
+      <header><span className="tt-ttp-src"><i />DONNÉES TIKTOK</span><small>{s.synced_at ? `Actualisé ${ago(s.synced_at)}` : ""}</small></header>
+      <div className="tt-ttp-grid">
+        {cells.map(([lab, k, n]) => <div key={k} className={"cell " + k}><small>{lab}</small><b>{fmt(n)}</b></div>)}
+      </div>
+    </section>
+  );
+}
+
 export function VideoCard({ v, names }: { v: Video; names?: Record<string, string> }) {
   const c = v.creator; const x = v as any;
-  const views = typeof x.views === "number" ? x.views : typeof x.view_count === "number" ? x.view_count : null;
-  const likes = typeof x.likes === "number" ? x.likes : typeof x.like_count === "number" ? x.like_count : null;
+  const views = x.tt ? x.tt.views : typeof x.views === "number" ? x.views : typeof x.view_count === "number" ? x.view_count : null;
+  const likes = x.tt ? x.tt.likes : typeof x.likes === "number" ? x.likes : typeof x.like_count === "number" ? x.like_count : null;
   return (
     <Link className={"tt-vc " + v.platform} href={`/video?id=${v.id}`}>
       <div className="tt-th" style={{ aspectRatio: v.platform === "tiktok" ? "4/3" : "16/9" }}>
@@ -71,6 +103,7 @@ export function VideoCard({ v, names }: { v: Video; names?: Record<string, strin
       </div>
       <div className="tt-vi"><div><h3>{v.title}</h3>
         <p>{v.platform === "youtube" ? "YouTube" : "TikTok"}{c ? ` · ${LISTING_LABEL[c.listing_status]}` : ""}</p>
+        {x.tt && <TTPanel s={x.tt} mini />}
       </div></div>
     </Link>
   );
@@ -425,5 +458,32 @@ background:radial-gradient(200px circle at var(--mx,50%) var(--my,-60%),rgba(120
   .tt-bn a.on::before{content:"";position:absolute;top:-1px;left:28%;right:28%;height:2px;border-radius:2px;background:linear-gradient(90deg,#6a5cff,#38e1ff);box-shadow:0 0 12px var(--cy)}
   .tt-bn a.on svg{filter:drop-shadow(0 0 6px var(--cy))}
 }
+/* Panneau de données TikTok */
+.tt-ttp{position:relative;border-radius:16px;padding:12px;margin:12px 0;background:linear-gradient(160deg,rgba(10,14,40,.85),rgba(4,6,20,.9));border:1px solid rgba(56,225,255,.28);box-shadow:inset 0 0 30px rgba(56,225,255,.06),0 0 26px rgba(106,92,255,.22);overflow:hidden}
+.tt-ttp::before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 4px);opacity:.6}
+.tt-ttp header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;position:relative}
+.tt-ttp header small{color:var(--mut);font-size:11px}
+.tt-ttp-src{display:inline-flex;align-items:center;gap:7px;font:700 11px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.14em;color:var(--cy)}
+.tt-ttp-src i{width:7px;height:7px;border-radius:50%;background:#2dff9b;box-shadow:0 0 10px #2dff9b;animation:ttLaunchPulse 1.6s ease-in-out infinite}
+.tt-ttp-grid{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tt-ttp .cell{position:relative;padding:10px 8px 9px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid rgba(150,170,255,.14);text-align:center;overflow:hidden}
+.tt-ttp .cell::before{content:"";position:absolute;left:18%;right:18%;top:0;height:2px;border-radius:2px;background:var(--k);box-shadow:0 0 12px var(--k)}
+.tt-ttp .cell small{display:block;font:700 9.5px/1.1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.1em;color:var(--mut)}
+.tt-ttp .cell b{display:block;margin-top:6px;font:800 22px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;color:#fff;text-shadow:0 0 16px var(--k)}
+.tt-ttp .v{--k:#38e1ff}.tt-ttp .l{--k:#ff2e63}.tt-ttp .c{--k:#8a6bff}.tt-ttp .s{--k:#ffd166}
+.tt-ttp.mini{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 0;padding:7px 10px;border-radius:12px}
+.tt-ttp.mini .tt-ttp-src{font-size:9.5px}
+.tt-ttp.mini span:not(.tt-ttp-src){display:inline-flex;align-items:center;gap:5px;color:var(--k);font-size:12px}
+.tt-ttp.mini b{font:700 12px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#fff;font-variant-numeric:tabular-nums}
+@media(max-width:420px){.tt-ttp-grid{grid-template-columns:repeat(2,1fr)}}
+/* Sélecteur de vidéo pour participer */
+.tt-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tt-pick-it{position:relative;display:flex;flex-direction:column;gap:5px;text-align:left;padding:8px;border-radius:14px;color:inherit;cursor:pointer;background:rgba(10,14,40,.7);border:1px solid rgba(150,170,255,.22);transition:transform .15s,border-color .15s,box-shadow .15s}
+.tt-pick-it img,.tt-pick-it .ph{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:#0b0f2a}
+.tt-pick-it b{font-size:13px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tt-pick-it small{color:var(--mut);font-size:11px}
+.tt-pick-it:hover{transform:translateY(-2px);border-color:var(--cy)}
+.tt-pick-it.on{border-color:var(--cy);box-shadow:0 0 0 1px var(--cy),0 0 26px rgba(56,225,255,.4);background:linear-gradient(160deg,rgba(56,225,255,.14),rgba(106,92,255,.12))}
+.tt-pick-it .ck{position:absolute;top:12px;right:12px;font:700 10px/1 ui-monospace,Menlo,monospace;letter-spacing:.1em;text-transform:uppercase;font-style:normal;color:#02030a;background:var(--cy);padding:4px 7px;border-radius:999px}
 @media(prefers-reduced-motion:reduce){.tt::before,.tt-hero::after,.tt-main>*{animation:none!important}}
 `;
