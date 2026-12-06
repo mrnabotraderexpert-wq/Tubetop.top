@@ -4,7 +4,7 @@ import TikTokLogin from "@/components/TikTokLogin";
 import TikTokVideos from "@/components/TikTokVideos";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
-import { Shell } from "@/components/ui";
+import { Shell, fmt } from "@/components/ui";
 
 type Cr = { id: string; handle: string; public_name: string; country_code: string | null; crown_category: string | null };
 type V = { id: string; title: string; platform: "youtube" | "tiktok"; url: string; status: string; thumbnail_url: string | null };
@@ -142,7 +142,7 @@ export default function MesContenus() {
     setBusy(false);
     if (error) return setMsg(await fnError(error));
     if (data?.status === "approved") { setMsg("Participation déjà validée."); return load(); }
-    if (data?.pay_url) { setPayUrl(data.pay_url); setMsg("Ouvrez la page de paiement, payez 1 000 FCFA, collez le SMS de confirmation sur Maya-Pay, puis revenez ici : la validation est automatique."); }
+    if (data?.pay_url) { setPayUrl(data.pay_url); setMsg(`Ouvrez la page de paiement, payez ${fmt(Number(pay?.amount ?? 1100))} FCFA, collez le SMS de confirmation sur Maya-Pay, puis revenez ici : la validation est automatique.`); }
     load();
   }
   useEffect(() => {
@@ -202,9 +202,9 @@ export default function MesContenus() {
           ? <span className="tt-st approved">Participation validée pour cette semaine</span>
           : <>
             {pay.currency && pay.currency !== "XOF" && <p className="tt-msg" style={{ margin: 0 }}>Le paiement de la participation se fait uniquement par Maya-Pay (Orange Money ou Moov Money) et n’est pas encore disponible hors du Mali.</p>}
-            <p style={{ margin: 0 }}>Montant : <b>1 000 FCFA (Orange Money ou Moov Money)</b></p>
+            <p style={{ margin: 0 }}>Montant : <b>{fmt(Number(pay?.amount ?? 1100))} FCFA (Orange Money ou Moov Money)</b></p>
             <input type="tel" inputMode="numeric" autoComplete="tel" placeholder="Votre numéro Orange/Moov pour recevoir vos gains (ex. 76 00 00 00)" value={addr} onChange={(e) => setAddr(e.target.value)} />
-            <button className="tt-btn red" disabled={busy} onClick={payMaya}>{busy ? "Préparation…" : "Payer 1 000 FCFA avec Maya-Pay"}</button>
+            <button className="tt-btn red" disabled={busy} onClick={payMaya}>{busy ? "Préparation…" : `Payer ${fmt(Number(pay?.amount ?? 1100))} FCFA avec Maya-Pay`}</button>
             {payUrl && <a className="tt-btn" href={payUrl} target="_blank" rel="noopener noreferrer">Ouvrir la page de paiement</a>}
             {pay.entry_status === "pending" && <span className="tt-st pending">En attente de la confirmation du paiement</span>}
             {pay.entry_status === "rejected" && <span className="tt-st rejected">Refusée{pay.rejection_reason ? ` : ${pay.rejection_reason}` : ""}</span>}

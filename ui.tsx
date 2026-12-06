@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { supabase } from "@/lib/supabase";
 import { usePathname, useRouter } from "next/navigation";
 import type { Creator, Video } from "@/lib/catalog";
 
@@ -49,6 +50,64 @@ export function Logo({ size = 28 }: { size?: number }) {
       <svg className="tt-lg-crown" viewBox="0 0 48 36" aria-hidden="true"><path d="M3 10l9 8 12-14 12 14 9-8-4 22H7z" fill="url(#ttgold)" stroke="#8a5a00" strokeWidth="1.2" strokeLinejoin="round" /><circle cx="3" cy="10" r="2.6" fill="#ffe28a" /><circle cx="24" cy="4" r="2.6" fill="#ffe28a" /><circle cx="45" cy="10" r="2.6" fill="#ffe28a" /></svg>
       <span>TUBE<b>TOP</b></span>
     </Link>
+  );
+}
+
+/* Notifications dans le site (paiement confirmé, défi publié, participation validée, gain) */
+export function NotifBell({ onNavigate }: { onNavigate?: () => void }) {
+  const [rows, setRows] = useState<{ id: string; title: string; body: string | null; read_at: string | null; created_at: string }[]>([]);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    let off = false;
+    const load = async () => {
+      const { data: s } = await supabase.auth.getSession();
+      if (!s.session) { if (!off) setRows([]); return; }
+      const { data } = await supabase.from("notifications").select("id,title,body,read_at,created_at").order("created_at", { ascending: false }).limit(10);
+      if (!off) setRows((data ?? []) as typeof rows);
+    };
+    load(); const t = setInterval(load, 60000);
+    return () => { off = true; clearInterval(t); };
+  }, []);
+  if (!rows.length) return null;
+  const unread = rows.filter((r) => !r.read_at).length;
+  async function toggle() {
+    const next = !open; setOpen(next);
+    if (next && unread) {
+      await supabase.from("notifications").update({ read_at: new Date().toISOString() }).is("read_at", null);
+      setRows((rs) => rs.map((r) => ({ ...r, read_at: r.read_at ?? new Date().toISOString() })));
+    }
+    onNavigate?.();
+  }
+  return (
+    <div className="tt-notif">
+      <button className="tt-btn" onClick={toggle} aria-expanded={open}>Notifications{unread ? ` (${unread})` : ""}</button>
+      {open && <ul>{rows.map((r) => <li key={r.id}><b>{r.title}</b>{r.body ? <span>{r.body}</span> : null}<small>{ago(r.created_at)}</small></li>)}</ul>}
+    </div>
+  );
+}
+
+/* Alertes de croissance suspecte (administrateur) */
+export function GrowthAlerts() {
+  const [rows, setRows] = useState<{ external_id: string; title: string | null; views_gain: number; likes_gain: number; shares_gain: number; current_views: number; suspect: boolean }[] | null>(null);
+  const [msg, setMsg] = useState("");
+  useEffect(() => {
+    (async () => {
+      const { data, error } = await supabase.rpc("tubetop_growth_alerts", { p_hours: 24 });
+      if (error) setMsg(error.message); else setRows((data ?? []) as typeof rows);
+    })();
+  }, []);
+  return (
+    <div className="tt-box">
+      <b>Croissance TikTok sur 24 h (anti-triche)</b>
+      <small style={{ color: "var(--mut)", display: "block", margin: "4px 0 8px" }}>Les vidéos marquées « Suspect » dépassent le seuil de vues gagnées en 24 h (réglage score.alert_views). Vérifiez-les avant de verser un gain.</small>
+      {msg && <p className="tt-msg">{msg}</p>}
+      {rows && rows.length === 0 && <small style={{ color: "var(--mut)" }}>Aucune hausse à signaler.</small>}
+      {(rows ?? []).map((r) => (
+        <p key={r.external_id} style={{ margin: "6px 0", fontSize: 13 }}>
+          {r.suspect ? <b style={{ color: "var(--red)" }}>Suspect · </b> : null}{r.title || r.external_id} — +{fmt(Number(r.views_gain))} vues, +{fmt(Number(r.likes_gain))} j’aime, +{fmt(Number(r.shares_gain))} partages (total {fmt(Number(r.current_views))} vues)
+        </p>
+      ))}
+    </div>
   );
 }
 
@@ -153,6 +212,7 @@ function TopBar() {
       {open && <div className="tt-drawer">
         <form onSubmit={submit} role="search"><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher…" aria-label="Recherche" /></form>
         {NAV.map(([h, l, k]) => <Link key={h} href={h} onClick={() => setOpen(false)} className={"tt-dl" + (on(h) ? " on" : "")}><NavIc k={k} />{l}</Link>)}
+        <NotifBell />
         <Link href="/lancer-un-defi" onClick={() => setOpen(false)} className="tt-launch-btn" style={{ margin: "8px 0 4px" }}><span>Lancer mon défi</span></Link>
         <div className="tt-dr"><Link className="tt-pill" href="/dashboard/profil" onClick={() => setOpen(false)}>Connexion</Link><Link className="tt-pill red" href="/challenge" onClick={() => setOpen(false)}>Participer</Link></div>
       </div>}
@@ -177,6 +237,9 @@ export function AdminNav({ active }: { active: string }) {
 /* Lumière holographique : le bord des panneaux suit le doigt / le curseur */
 function HoloPointer() {
   useEffect(() => {
+    // Appareils modestes : effets allégés (fond fixe, pas de flou)
+    const nav = navigator as Navigator & { deviceMemory?: number };
+    if ((nav.hardwareConcurrency && nav.hardwareConcurrency <= 4) || (nav.deviceMemory && nav.deviceMemory <= 2)) document.querySelector(".tt")?.classList.add("lite");
     const on = (e: PointerEvent) => {
       const el = (e.target as HTMLElement | null)?.closest?.(".tt-vc,.tt-box,.tt-tile,.tt-hero,.tt-cc") as HTMLElement | null;
       if (!el) return;
@@ -485,5 +548,12 @@ background:radial-gradient(200px circle at var(--mx,50%) var(--my,-60%),rgba(120
 .tt-pick-it:hover{transform:translateY(-2px);border-color:var(--cy)}
 .tt-pick-it.on{border-color:var(--cy);box-shadow:0 0 0 1px var(--cy),0 0 26px rgba(56,225,255,.4);background:linear-gradient(160deg,rgba(56,225,255,.14),rgba(106,92,255,.12))}
 .tt-pick-it .ck{position:absolute;top:12px;right:12px;font:700 10px/1 ui-monospace,Menlo,monospace;letter-spacing:.1em;text-transform:uppercase;font-style:normal;color:#02030a;background:var(--cy);padding:4px 7px;border-radius:999px}
+/* Notifications + mode léger */
+.tt-notif{margin:8px 0}.tt-notif ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+.tt-notif li{padding:8px 10px;border-radius:12px;background:rgba(10,14,40,.7);border:1px solid var(--line);font-size:13px;display:grid;gap:2px}
+.tt-notif li span{color:var(--mut)}.tt-notif li small{color:var(--cy);font-size:11px}
+.tt.lite::before{animation:none}.tt.lite::after{display:none}
+.tt.lite .tt-box,.tt.lite .tt-hero,.tt.lite .tt-cc,.tt.lite .tt-top,.tt.lite .tt-bn{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.tt.lite .tt-main>*,.tt.lite .tt-hero::after,.tt.lite .tt-launch::before,.tt.lite .tt-launch-btn::after{animation:none!important}
 @media(prefers-reduced-motion:reduce){.tt::before,.tt-hero::after,.tt-main>*{animation:none!important}}
 `;

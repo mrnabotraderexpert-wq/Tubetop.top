@@ -10,7 +10,7 @@ export default function AdminCouronnes() {
   const [ok, setOk] = useState<boolean | undefined>(undefined);
   const [rows, setRows] = useState<E[]>([]); const [names, setNames] = useState<Record<string, string>>({});
   const [pays, setPays] = useState<any[]>([]); const [mo, setMo] = useState(""); const [mv, setMv] = useState(""); const [sps, setSps] = useState<any[]>([]);
-  const [sn, setSn] = useState(""); const [sl, setSl] = useState(""); const [su, setSu] = useState(""); const [sd, setSd] = useState(""); const [se, setSe] = useState(""); const [mm, setMm] = useState(""); const [msg, setMsg] = useState(""); const [fe, setFe] = useState(false);
+  const [sn, setSn] = useState(""); const [sl, setSl] = useState(""); const [su, setSu] = useState(""); const [sd, setSd] = useState(""); const [se, setSe] = useState(""); const [mm, setMm] = useState(""); const [fee, setFee] = useState("1100"); const [msg, setMsg] = useState(""); const [fe, setFe] = useState(false);
 
   const load = useCallback(async () => {
     const { data: s } = await supabase.auth.getSession();
@@ -36,6 +36,8 @@ export default function AdminCouronnes() {
     setMm(typeof st?.value === "string" ? st.value : "");
     const { data: fr } = await supabase.from("admin_settings").select("value").eq("key", "crown.free_entry_enabled").maybeSingle();
     setFe(String(fr?.value ?? "true").toLowerCase() !== "false");
+    const { data: ef } = await supabase.from("admin_settings").select("value").eq("key", "crown.entry_fee").maybeSingle();
+    setFee(String(ef?.value ?? "1100"));
   }, []);
   useEffect(() => { load(); }, [load]);
 
@@ -85,6 +87,12 @@ export default function AdminCouronnes() {
     if (error) { setMsg(error.message); return; }
     setFe(next); setMsg(next ? "Accès gratuit activé." : "Accès gratuit désactivé : la participation est payante.");
   }
+  async function saveFee() {
+    const n = Math.round(Number(fee));
+    if (!(n >= 100 && n <= 1000000)) { setMsg("Montant invalide (100 à 1 000 000 FCFA)."); return; }
+    const { error } = await supabase.from("admin_settings").update({ value: n }).eq("key", "crown.entry_fee");
+    setMsg(error ? error.message : `Frais de participation enregistrés : ${n} FCFA (appliqués aux nouvelles participations).`);
+  }
   async function saveMm() {
     const { error } = await supabase.from("admin_settings").update({ value: mm.trim() }).eq("key", "crown.mobile_money_info");
     setMsg(error ? error.message : "Infos Mobile Money enregistrées.");
@@ -104,10 +112,12 @@ export default function AdminCouronnes() {
       <div className="tt-box"><div className="tt-form">
         <b>Accès gratuit (couronne Roi/Reine)</b>
         <button className={"tt-btn " + (fe ? "gold" : "red")} onClick={toggleFree}>{fe ? "Accès gratuit : ACTIVÉ — cliquer pour rendre payant" : "Accès payant : cliquer pour rendre gratuit"}</button>
-        <small style={{ color: "var(--mut)" }}>Gratuit : possible seulement quand un sponsor avec cagnotte est actif ; la participation est alors validée automatiquement. Payant : 1000 FCFA via Maya-Pay.</small>
+        <small style={{ color: "var(--mut)" }}>Gratuit : possible seulement quand un sponsor avec cagnotte est actif ; la participation est alors validée automatiquement. Payant : {fee} FCFA via Maya-Pay.</small>
       </div></div>
       <div className="tt-box"><div className="tt-form">
-        <b>Paiement automatique Maya-Pay (Mali, 1000 FCFA)</b>
+        <b>Paiement automatique Maya-Pay (Mali, {fee} FCFA)</b>
+        <label style={{ fontSize: 12, color: "var(--mut)" }}>Frais de participation à la couronne (FCFA)<input type="number" min={100} value={fee} onChange={(e) => setFee(e.target.value)} /></label>
+        <button className="tt-btn gold" onClick={saveFee}>Enregistrer les frais</button>
         <input placeholder="Numéro marchand Orange Money" value={mo} onChange={(e) => setMo(e.target.value)} />
         <input placeholder="Numéro marchand Moov Money" value={mv} onChange={(e) => setMv(e.target.value)} />
         <button className="tt-btn" onClick={saveMaya}>Enregistrer les numéros</button>
@@ -115,7 +125,7 @@ export default function AdminCouronnes() {
         <small style={{ color: "var(--mut)" }}>Au moins un numéro est nécessaire pour ouvrir le paiement automatique. Les participations (Maya-Pay et sponsorisées) sont validées automatiquement, vérification toutes les 2 minutes.</small>
       </div></div>
       <div className="tt-box"><div className="tt-form">
-        <b>Paiement Mobile Money (Mali, 1000 FCFA)</b>
+        <b>Infos Mobile Money (secours, Mali)</b>
         <input placeholder="Ex. Orange Money 76 00 00 00 — Nom du titulaire" value={mm} onChange={(e) => setMm(e.target.value)} />
         <button className="tt-btn" onClick={saveMm}>Enregistrer</button>
         <small style={{ color: "var(--mut)" }}>Tant que ce champ est vide, les créateurs maliens ne peuvent pas payer.</small>

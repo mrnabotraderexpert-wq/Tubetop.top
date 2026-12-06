@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { Shell, AdminNav, PayRef } from "@/components/ui";
+import { Shell, AdminNav, PayRef, GrowthAlerts } from "@/components/ui";
 
 type Row = Record<string, any>;
 export default function AdminChallenges() {
@@ -58,7 +58,8 @@ export default function AdminChallenges() {
         <p className="tt-msg" style={{ margin: 0 }}>{msg || "Réservé aux administrateurs."}</p></div></div></Shell>
   );
   return (
-    <Shell><AdminNav active="/admin/challenges" /><h2>Challenges</h2>
+    <Shell><AdminNav active="/admin/challenges" />
+      <GrowthAlerts /><h2>Challenges</h2>
       <div className="tt-box"><div className="tt-form">
         <b>Créer un challenge</b>
         <input placeholder="Titre du challenge" maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} />
