@@ -25,6 +25,7 @@ const map = {
   "layout.tsx": "app/layout.tsx",
   "ui.tsx": "components/ui.tsx",
   "PromoLinks.tsx": "components/PromoLinks.tsx",
+  "DesignV2.tsx": "components/DesignV2.tsx",
   "catalog.ts": "lib/catalog.ts",
   "supabase.ts": "lib/supabase.ts",
   "crownImg.ts": "lib/crownImg.ts",

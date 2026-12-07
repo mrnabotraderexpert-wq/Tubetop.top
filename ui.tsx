@@ -396,7 +396,7 @@ background:radial-gradient(1100px 560px at 85% -6%,rgba(29,107,255,.30),transpar
 .tt-logo b{color:var(--gold);font-weight:900}.tt-lg-crown{width:1.45em;height:auto;filter:drop-shadow(0 0 8px rgba(245,197,66,.6))}
 .tt-nav{display:flex;gap:4px;margin-left:10px}
 .tt-nl{display:inline-flex;align-items:center;gap:7px;padding:10px 12px;font-weight:600;font-size:14px;color:#e8eeff;border-bottom:2px solid transparent;border-radius:6px}
-.tt-nl svg{color:var(--cy)}.tt-nl:hover{background:rgba(61,160,255,.1)}.tt-nl.on{color:#ff5a6e;border-bottom-color:var(--red)}.tt-nl.on svg{color:#ff5a6e}
+.tt-nl svg{color:var(--cy)}.tt-nl:hover{background:rgba(61,160,255,.1)}.tt-nl.on{color:#ffd66b;border-bottom-color:#ffc21a}.tt-nl.on svg{color:#ffd66b}
 .tt-pill{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 20px;border-radius:999px;border:1.5px solid rgba(255,255,255,.7);font-weight:700;font-size:14px;white-space:nowrap;background:transparent;color:#fff;cursor:pointer;transition:filter .2s,box-shadow .2s}
 .tt-pill:hover{box-shadow:var(--glow)}.tt-pill.red{background:linear-gradient(180deg,#ff3a55,#e0102f);border-color:transparent;box-shadow:0 4px 18px rgba(255,31,61,.4)}
 .tt-search{display:flex;align-items:center;border-radius:999px;border:1px solid transparent;transition:border-color .2s}
@@ -655,4 +655,8 @@ background:radial-gradient(200px circle at var(--mx,50%) var(--my,-60%),rgba(120
 .tt-cat-tag{display:inline-flex;align-items:center;margin-left:8px;padding:4px 10px;border-radius:999px;font:700 10.5px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--cy);border:1px solid rgba(56,225,255,.4);background:rgba(56,225,255,.08)}
 .tt-cats.filter{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.tt-cats.filter::-webkit-scrollbar{display:none}.tt-cats.filter .tt-chip{white-space:nowrap;flex:0 0 auto}
 @media(prefers-reduced-motion:reduce){.tt::before,.tt-hero::after,.tt-main>*{animation:none!important}}
+
+  .tt-bn a.on{color:#ffd66b;background:linear-gradient(180deg,rgba(255,194,26,.2),rgba(122,60,255,.14));box-shadow:inset 0 0 0 1.5px rgba(255,214,107,.7),0 0 20px rgba(255,194,26,.3)}
+  .tt-bn a.on::before{background:linear-gradient(90deg,#ffe28a,#ffc21a);box-shadow:0 0 12px #ffc21a}
+  .tt-bn a.on svg{filter:drop-shadow(0 0 6px rgba(255,194,26,.8))}
 `;

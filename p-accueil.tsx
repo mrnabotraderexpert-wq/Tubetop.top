@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { section, mostFollowed, newCreators, type Video, type Creator } from "@/lib/catalog";
 import { supabase } from "@/lib/supabase";
 import { CROWN_SRC } from "@/lib/crownImg";
+import { HeroV2, ChallengeRail, CrownDuo, DESIGN_V2_CSS } from "@/components/DesignV2";
 import { Shell, VideoCard, CreatorCard, Avatar, fmt, IcPlay, IcTrophy, IcCrown, IcClock, IcGift, IcTikTok, IcChart, LaunchCta } from "@/components/ui";
 
 const ROWS: [string, string, string][] = [
@@ -234,9 +235,9 @@ function HomeInner() {
 
   return (
     <Shell>
-      <style>{HOME_CSS}</style>
-      <Hero king={heroCrown} />
-      <ChallengeBanner c={chal} pool={chalPool} />
+      <style>{HOME_CSS}</style><style>{DESIGN_V2_CSS}</style>
+      <HeroV2 king={heroCrown} />
+      <ChallengeRail />
       <LaunchCta compact />
 
       <div className="hm2">
@@ -277,7 +278,7 @@ function HomeInner() {
       <section id="couronnes" className="hm-anchor">
         <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}><span className="tt-gold" style={{ display: "inline-flex" }}><IcCrown s={30} /></span>Roi et Reine de la semaine</h2>
         {pools.filter((p) => p.country_code === cSel).map((p) => <p key={p.country_code} style={{ margin: "0 0 8px" }}>Cagnotte des gagnants : <b>{Number(p.prize_pool).toLocaleString("fr-FR")} {p.currency === "XOF" ? "FCFA" : "USDT"}</b> · {p.participants} participant(s)</p>)}
-        <div className="tt-cr">{shown.map((r) => <CrownCard key={r.crown + r.creator_id} r={r} />)}</div>
+        <CrownDuo crowns={shown as any} />
         {shownSponsors.length > 0 && <div className="sp-band">
           <span className="sp-lbl">Présenté par</span>
           <div className="sp-row">{shownSponsors.map((p) => <a key={p.id} href={p.link_url} target="_blank" rel="sponsored noopener noreferrer" aria-label={`${p.name} (sponsor)`}><img src={p.logo_url} alt={p.name} loading="lazy" /></a>)}</div>

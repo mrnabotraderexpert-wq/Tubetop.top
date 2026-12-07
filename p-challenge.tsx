@@ -105,6 +105,10 @@ function Inner() {
   const podium = rank.slice(0, 3);
   return (
     <Shell>
+      <style>{`.ch-hero{border-radius:26px!important;background:radial-gradient(420px 260px at 90% 0,rgba(255,194,26,.2),transparent 70%),linear-gradient(170deg,rgba(40,28,100,.85),rgba(7,9,32,.96))!important;border:1px solid rgba(255,214,107,.5)!important}
+.ch-hero h1{font-size:clamp(26px,4vw,40px)!important;letter-spacing:-.5px;line-height:1.1}.ch-tag{background:linear-gradient(90deg,#ffe28a,#ffc21a)!important;color:#1a1100!important}
+.ch-img{max-height:320px!important;border-radius:20px!important;box-shadow:0 18px 40px -18px #000}
+.ch-cd div{min-width:68px!important;background:linear-gradient(180deg,rgba(255,194,26,.16),rgba(122,60,255,.14))!important;border-color:rgba(255,214,107,.45)!important}.ch-cd b{color:#ffe28a;font-size:28px!important}`}</style>
       <LaunchCta />
       {filterBar}
       <div className="tt-box ch-hero">
