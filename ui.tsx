@@ -91,6 +91,48 @@ export function ImageUpload({ bucket = "tubetop-banners", value, onChange, label
   );
 }
 
+/* Sélecteur de catégorie d'un challenge, avec bouton + pour en ajouter une */
+type Cat = { id: string; name: string };
+const CAT_ERR: Record<string, string> = {
+  login_required: "Connectez-vous pour ajouter une catégorie.",
+  bad_category: "Nom invalide : 2 à 30 caractères (lettres, chiffres, espaces, - & /).",
+  category_limit: "Limite atteinte : 3 nouvelles catégories par 24 heures.",
+  category_full: "Le nombre maximal de catégories personnalisées est atteint.",
+  category_disabled: "Cette catégorie n’est pas disponible.",
+};
+export function CategoryPicker({ value, onChange, canAdd = true }: { value: string; onChange: (id: string) => void; canAdd?: boolean }) {
+  const [cats, setCats] = useState<Cat[]>([]); const [adding, setAdding] = useState(false);
+  const [name, setName] = useState(""); const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
+  async function load() {
+    const { data } = await supabase.from("challenge_categories").select("id,name").eq("is_active", true).order("sort_order").order("name");
+    setCats((data ?? []) as Cat[]);
+  }
+  useEffect(() => { load(); }, []);
+  async function add() {
+    setBusy(true); setMsg("");
+    const { data, error } = await supabase.rpc("tubetop_add_challenge_category", { p_name: name });
+    setBusy(false);
+    if (error) { const k = Object.keys(CAT_ERR).find((x) => error.message.includes(x)); setMsg(k ? CAT_ERR[k] : "Ajout impossible pour le moment."); return; }
+    await load(); onChange(String(data)); setName(""); setAdding(false);
+  }
+  return (
+    <div className="tt-cat-pick">
+      <div className="tt-cats" role="radiogroup" aria-label="Catégorie">
+        {cats.map((c) => <button type="button" key={c.id} role="radio" aria-checked={value === c.id} className={"tt-chip" + (value === c.id ? " on" : "")} onClick={() => onChange(c.id)}>{c.name}</button>)}
+        {canAdd && <button type="button" className={"tt-chip tt-cat-plus" + (adding ? " on" : "")} aria-label="Ajouter une catégorie" aria-expanded={adding} onClick={() => { setAdding(!adding); setMsg(""); }}>+</button>}
+      </div>
+      {adding && (
+        <div className="tt-cat-add">
+          <input autoFocus placeholder="Nouvelle catégorie (ex. Poésie)" maxLength={30} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && name.trim().length >= 2 && !busy) add(); }} />
+          <button type="button" className="tt-btn red" disabled={busy || name.trim().length < 2} onClick={add}>{busy ? "Ajout…" : "Ajouter"}</button>
+          <button type="button" className="tt-btn" onClick={() => { setAdding(false); setName(""); setMsg(""); }}>Annuler</button>
+        </div>
+      )}
+      {msg && <small className="tt-msg" style={{ margin: 0 }}>{msg}</small>}
+    </div>
+  );
+}
+
 /* Notifications dans le site (paiement confirmé, défi publié, participation validée, gain) */
 export function NotifBell({ onNavigate }: { onNavigate?: () => void }) {
   const [rows, setRows] = useState<{ id: string; title: string; body: string | null; read_at: string | null; created_at: string }[]>([]);
@@ -324,8 +366,8 @@ export function LaunchCta({ compact = false }: { compact?: boolean }) {
       <i className="tt-launch-corner tl" aria-hidden="true" /><i className="tt-launch-corner br" aria-hidden="true" />
       <div className="tt-launch-txt">
         <span className="tt-launch-tag"><b /> NOUVEAU · CRÉATEURS</span>
-        <h3>Lance ton propre défi</h3>
-        {!compact && <p>Fixe les frais, invite la communauté et touche <b>20 %</b> de chaque participation. Ton défi est publié automatiquement après le paiement.</p>}
+        <h3>Lancez votre propre défi</h3>
+        {!compact && <p>Fixez les frais, invitez la communauté et touchez <b>20 %</b> de chaque participation. Votre défi est publié automatiquement après le paiement.</p>}
       </div>
       <div className="tt-launch-act">
         <Link href="/lancer-un-defi" className="tt-launch-btn">
@@ -600,5 +642,17 @@ background:radial-gradient(200px circle at var(--mx,50%) var(--my,-60%),rgba(120
 .ch-img{width:100%;max-height:220px;object-fit:cover;border-radius:14px;margin:10px 0}
 .ch-links{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
 .ch-links a{display:inline-flex;align-items:center;padding:8px 12px;border-radius:999px;border:1px solid rgba(56,225,255,.4);background:rgba(56,225,255,.08);color:var(--cy);font-weight:600;font-size:13px}
+/* Panneau sponsor d'un challenge */
+.ch-sp{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0;padding:10px 14px;border-radius:14px;border:1px solid rgba(255,209,102,.4);background:linear-gradient(135deg,rgba(255,209,102,.1),rgba(106,92,255,.08))}
+.ch-sp span{font:700 10px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.16em;color:var(--gold)}
+.ch-sp img{height:34px;width:auto;max-width:120px;object-fit:contain;background:#fff;border-radius:8px;padding:4px 8px}
+.ch-sp b{font-size:15px}
+/* Catégories de challenges */
+.tt-cats{display:flex;flex-wrap:wrap;gap:8px}
+.tt-cat-pick{display:flex;flex-direction:column;gap:8px;width:100%}
+.tt-cat-plus{min-width:40px;font-weight:800;font-size:16px;line-height:1;border-style:dashed;color:var(--cy);border-color:rgba(56,225,255,.5)}
+.tt-cat-add{display:flex;gap:8px;flex-wrap:wrap}.tt-cat-add input{flex:1 1 180px}
+.tt-cat-tag{display:inline-flex;align-items:center;margin-left:8px;padding:4px 10px;border-radius:999px;font:700 10.5px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--cy);border:1px solid rgba(56,225,255,.4);background:rgba(56,225,255,.08)}
+.tt-cats.filter{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.tt-cats.filter::-webkit-scrollbar{display:none}.tt-cats.filter .tt-chip{white-space:nowrap;flex:0 0 auto}
 @media(prefers-reduced-motion:reduce){.tt::before,.tt-hero::after,.tt-main>*{animation:none!important}}
 `;

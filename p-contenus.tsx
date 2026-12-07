@@ -27,7 +27,7 @@ const ERR: Record<string, string> = {
   reference_too_short: "Référence trop courte : collez la référence complète de votre paiement.",
   maya_not_configured: "Le paiement automatique n’est pas encore ouvert. Réessayez plus tard.",
   mali_only: "La couronne est réservée aux créateurs du Mali.",
-  tiktok_required: "Connectez d’abord votre compte TikTok : votre score est calculé sur vos statistiques TikTok.",
+  tiktok_required: "Ajoutez d’abord une vidéo TikTok par son lien (ou connectez TikTok) : votre score est calculé sur ses statistiques TikTok.",
   bad_address: "Numéro de réception invalide : saisissez votre numéro Orange ou Moov Money à 8 chiffres (ex. 76 00 00 00).",
   no_creator_profile: "Créez d’abord votre profil créateur.",
   login_required: "Votre session a expiré : reconnectez-vous.",
@@ -208,7 +208,7 @@ export default function MesContenus() {
         <b>Roi / Reine de la semaine</b>
         <select value={cr.crown_category ?? ""} onChange={(e) => setCrownCat(e.target.value)}>
           <option value="">Ne pas participer</option><option value="king">Participer comme Roi</option><option value="queen">Participer comme Reine</option></select>
-        <small style={{ color: "var(--mut)" }}>Le créateur le plus actif de la semaine (vues, j’aime, partages) dans chaque catégorie reçoit la couronne automatiquement.</small>
+        <small style={{ color: "var(--mut)" }}>Le créateur qui a le meilleur score TikTok de la semaine (vues + 3 × j’aime + 5 × partages) dans chaque catégorie reçoit la couronne automatiquement.</small>
       </div></div>
       </>
       {gains.length > 0 && <div className="tt-box"><b>Mes gains</b>{gains.map((g, i) => <div key={i} style={{ fontSize: 13 }}>Semaine du {g.week_start} · {g.crown === "king" ? "Roi" : "Reine"} · {g.amount} {g.currency} · {g.status === "paid" ? "payé" : "à payer"}</div>)}</div>}
@@ -225,7 +225,7 @@ export default function MesContenus() {
             {pay.entry_status === "pending" && <span className="tt-st pending">En attente de la confirmation du paiement</span>}
             {pay.entry_status === "rejected" && <span className="tt-st rejected">Refusée{pay.rejection_reason ? ` : ${pay.rejection_reason}` : ""}</span>}
           </>}
-        <small style={{ color: "var(--mut)" }}>La participation vaut pour la semaine en cours (lundi à dimanche) et se renouvelle chaque semaine. 70 % des participations sont reversés aux gagnants (Roi et Reine), 30 % à la plateforme. Les gains sont envoyés au numéro indiqué.</small>
+        <small style={{ color: "var(--mut)" }}>La participation vaut pour la semaine en cours (lundi à dimanche) et se renouvelle chaque semaine. 70 % des participations sont reversées aux gagnants (Roi et Reine), 30 % à la plateforme. Les gains sont envoyés au numéro indiqué.</small>
       </div></div>}
       <TikTokVideos creator={cr} onAdded={load} />
       <div className="tt-box"><div className="tt-form">

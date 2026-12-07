@@ -44,7 +44,7 @@ function VideoInner() {
                     ? <iframe src={`https://www.tiktok.com/player/v1/${v.external_id}?music_info=1&description=1&rel=0`} allow="fullscreen; autoplay; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" style={{ width: "100%", height: 580, border: 0, borderRadius: 12, background: "#000" }} />
                     : <p className="tt-msg">Identifiant TikTok invalide : utilisez « Ouvrir sur TikTok ».</p>}
                   <a className="tt-btn red" style={{ display: "flex", justifyContent: "center", marginTop: 10 }} href={v.url} target="_blank" rel="noopener noreferrer">Ouvrir sur TikTok</a>
-                  <p style={{ color: "var(--mut)", fontSize: 12, textAlign: "center", margin: "8px 0 0" }}>Si la vidéo ne s’affiche pas, c’est que le créateur ou ta connexion bloque l’intégration TikTok.</p>
+                  <p style={{ color: "var(--mut)", fontSize: 12, textAlign: "center", margin: "8px 0 0" }}>Si la vidéo ne s’affiche pas, c’est que le créateur ou votre connexion bloque l’intégration TikTok.</p>
                 </div>)
           : <div className="tt-th" style={{ aspectRatio: yt ? "16/9" : "9/16", maxHeight: "70vh", maxWidth: yt ? undefined : 360, margin: "0 auto", borderRadius: 14, overflow: "hidden" }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}

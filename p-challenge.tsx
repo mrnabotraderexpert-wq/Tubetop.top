@@ -8,7 +8,7 @@ import { Shell, Avatar, fmt, LaunchCta } from "@/components/ui";
 type Row = Record<string, any>;
 const ERR: Record<string, string> = {
   challenge_closed: "Ce challenge n’est pas ouvert en ce moment.",
-  bad_video: "Choisissez une de vos vidéos actives.",
+  bad_video: "Choisissez l’une de vos vidéos TikTok.",
   already_joined: "Vous participez déjà à ce challenge.",
   video_used: "Cette vidéo participe déjà à un challenge.",
   reference_required: "Saisissez la référence de votre paiement (6 caractères minimum).",
@@ -40,14 +40,16 @@ function Inner() {
   const wanted = useSearchParams().get("id");
   const now = useNow();
   const [list, setList] = useState<Row[] | undefined>(undefined); const [rank, setRank] = useState<Row[]>([]);
-  const [uid, setUid] = useState<string | null>(null); const [vids, setVids] = useState<Row[]>([]); const [mine, setMine] = useState<Row | null>(null);
+  const [cat, setCat] = useState(""); const [uid, setUid] = useState<string | null>(null); const [vids, setVids] = useState<Row[]>([]); const [mine, setMine] = useState<Row | null>(null);
   const [pool, setPool] = useState<Row | null>(null); const [addr, setAddr] = useState(""); const [consent, setConsent] = useState(false); const [payUrl, setPayUrl] = useState(""); const [gains, setGains] = useState<Row[]>([]);
   const [tts, setTts] = useState<Record<string, Row>>({}); const [vid, setVid] = useState(""); const [ref, setRef] = useState(""); const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
 
-  const c = list?.find((x) => x.id === wanted) ?? list?.find((x) => x.status === "active") ?? list?.[0];
+  const shown = cat ? (list ?? []).filter((x) => x.category_id === cat) : (list ?? []);
+  const c = shown.find((x) => x.id === wanted) ?? shown.find((x) => x.status === "active") ?? shown[0];
+  const cats = [...new Map((list ?? []).filter((x) => x.category).map((x) => [x.category.id, x.category.name])).entries()] as [string, string][];
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from("challenges").select("*").in("status", ["active", "closed"]).order("starts_at", { ascending: false });
+    const { data } = await supabase.from("challenges").select("*, category:challenge_categories(id,name)").in("status", ["active", "closed"]).order("starts_at", { ascending: false });
     setList((data ?? []) as Row[]);
   }, []);
   useEffect(() => { supabase.rpc("tubetop_finalize_due_challenges").then(() => load()); }, [load]);
@@ -96,20 +98,23 @@ function Inner() {
   }, [mine?.status, payUrl, loadChallenge]);
 
   if (list === undefined) return <Shell><p className="tt-msg">Chargement…</p></Shell>;
-  if (!c) return <Shell><h2>Challenges</h2><p className="tt-msg">Aucun challenge pour le moment. Revenez bientôt.</p></Shell>;
+  const filterBar = cats.length > 0 && <div className="tt-cats filter" role="tablist" aria-label="Catégories de challenges" style={{ margin: "6px 0 12px" }}><button className={"tt-chip" + (!cat ? " on" : "")} onClick={() => setCat("")}>Toutes</button>{cats.map(([id, name]) => <button key={id} className={"tt-chip" + (cat === id ? " on" : "")} onClick={() => setCat(id)}>{name}</button>)}</div>;
+  if (!c) return <Shell><h2>Challenges</h2>{filterBar}<p className="tt-msg">{list.length ? "Aucun challenge dans cette catégorie pour le moment." : "Aucun challenge pour le moment. Revenez bientôt."}</p></Shell>;
   const t = remain(c.ends_at, now); const open = c.status === "active" && !t.done && new Date(c.starts_at).getTime() <= now;
   const max = Math.max(1, ...rank.map((r) => Number(r.score)));
   const podium = rank.slice(0, 3);
   return (
     <Shell>
       <LaunchCta />
+      {filterBar}
       <div className="tt-box ch-hero">
-        <span className="ch-tag">{c.status === "closed" || t.done ? "CHALLENGE TERMINÉ" : "CHALLENGE EN COURS"}</span>
+        <span className="ch-tag">{c.status === "closed" || t.done ? "CHALLENGE TERMINÉ" : "CHALLENGE EN COURS"}</span>{c.category?.name && <span className="tt-cat-tag">{c.category.name}</span>}
         <h1 style={{ margin: "8px 0", fontSize: 26 }}>{c.title}</h1>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {c.image_url && <img className="ch-img" src={c.image_url} alt="" loading="lazy" />}
         {c.description && <p style={{ color: "#dfe3ee", whiteSpace: "pre-line" }}>{c.description}</p>}
         {c.video_url && <ChallengeVideo url={c.video_url} />}
+        {(c.sponsor_logo_url || c.sponsor_name) && <div className="ch-sp"><span>OFFERT PAR</span>{/* eslint-disable-next-line @next/next/no-img-element */}{c.sponsor_logo_url && <img src={c.sponsor_logo_url} alt={c.sponsor_name ?? "Sponsor"} loading="lazy" />}{c.sponsor_name && <b>{c.sponsor_name}</b>}</div>}
         <p style={{ margin: "6px 0" }}>Participation : <b>{fee(c.entry_fee)}</b>{c.prize_text ? <> · Récompense : <b>{c.prize_text}</b></> : null}</p>
         {open && <div className="ch-cd">{([["j", t.d], ["h", t.h], ["min", t.m], ["s", t.s]] as [string, number][]).map(([l, n]) => <div key={l}><b>{String(n).padStart(2, "0")}</b><span>{l}</span></div>)}</div>}
       </div>
@@ -147,7 +152,7 @@ function Inner() {
               <input type="tel" inputMode="numeric" autoComplete="tel" placeholder="Votre numéro Orange/Moov pour recevoir vos gains (ex. 76 00 00 00)" value={addr} onChange={(e) => setAddr(e.target.value)} />
               <label style={{ flexDirection: "row", alignItems: "flex-start", gap: 10, fontSize: 13, color: "#dfe3ee" }}>
                 <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} style={{ marginTop: 3 }} />
-                <span>Je certifie être le propriétaire de cette vidéo. J’accepte que la propriété soit vérifiée avant tout versement de gains si je remporte la couronne.</span>
+                <span>Je certifie être le propriétaire de cette vidéo. J’accepte que la propriété soit vérifiée avant tout versement de gains si je remporte ce challenge.</span>
               </label>
               <button className="tt-btn red" disabled={busy} onClick={join}>{busy ? "Envoi…" : c.entry_fee > 0 ? `Payer ${Number(c.entry_fee).toLocaleString("fr-FR")} FCFA avec Maya-Pay` : "Participer gratuitement"}</button>
               {payUrl && <a className="tt-btn" href={payUrl} target="_blank" rel="noopener noreferrer">Ouvrir la page de paiement</a>}
@@ -177,11 +182,11 @@ function Inner() {
             <div className="rk-bar"><i style={{ width: `${Math.max(4, (Number(r.score) / max) * 100)}%` }} /></div>
           </div></Link>))}
         {rank.length <= 3 && rank.length > 0 && <p className="tt-msg" style={{ margin: 0 }}>Les autres participants apparaîtront ici.</p>}
-        <small style={{ color: "var(--mut)" }}>Points : 1 par vue, 3 par j’aime, 5 par partage, comptés sur TUBETOP pendant la durée du challenge.</small>
+        <small style={{ color: "var(--mut)" }}>Points : 1 par vue, 3 par j’aime, 5 par partage, d’après les statistiques TikTok gagnées pendant la durée du challenge.</small>
       </div>
 
-      {list.length > 1 && <><h2>Autres challenges</h2><div className="tt-box">{list.filter((x) => x.id !== c.id).map((x) => (
-        <Link key={x.id} href={`/challenge?id=${x.id}`} className="rk-row" style={{ textDecoration: "none", color: "inherit" }}><b style={{ flex: 1 }}>{x.title}</b><span className={"tt-st " + (x.status === "active" ? "approved" : "pending")}>{x.status === "active" ? "En cours" : "Terminé"}</span></Link>))}</div></>}
+      {shown.length > 1 && <><h2>Autres challenges</h2><div className="tt-box">{shown.filter((x) => x.id !== c.id).map((x) => (
+        <Link key={x.id} href={`/challenge?id=${x.id}`} className="rk-row" style={{ textDecoration: "none", color: "inherit" }}><b style={{ flex: 1 }}>{x.title}{x.category?.name && <span className="tt-cat-tag">{x.category.name}</span>}</b><span className={"tt-st " + (x.status === "active" ? "approved" : "pending")}>{x.status === "active" ? "En cours" : "Terminé"}</span></Link>))}</div></>}
     </Shell>
   );
 }

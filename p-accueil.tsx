@@ -142,7 +142,7 @@ function Hero({ king }: { king: Crown | null }) {
     <section className="hx" aria-label="Présentation">
       <div className="hx-txt">
         <h1>La scène des<br />créateurs <span>maliens</span></h1>
-        <p>Découvre les vidéos qui font le buzz.<br />Participe aux challenges. Remporte la couronne.</p>
+        <p>Découvrez les vidéos qui font le buzz.<br />Participez aux challenges. Remportez la couronne.</p>
         <div className="hx-cta">
           <Link className="tt-btn red" href="/#videos"><IcPlay s={22} />Explorer les vidéos</Link>
           <Link className="tt-btn gold" href="/challenge"><IcTrophy s={22} />Voir les challenges</Link>
@@ -175,7 +175,7 @@ function ChallengeBanner({ c, pool }: { c: any; pool: any }) {
   return (
     <section className="cb" aria-label="Challenge de la semaine">
       <span className="cb-tr"><IcTrophy s={84} /></span>
-      <div className="cb-t">Le challenge<br />de la semaine<small>{c.title}</small></div>
+      <div className="cb-t">Le challenge<br />de la semaine<small>{c.title}{c.category?.name ? ` · ${c.category.name}` : ""}</small></div>
       <div className="cb-c"><IcClock /><div><b>{p(d)} jours<br />{p(h)} h {p(m)} min {p(sec)} s</b></div></div>
       <div className="cb-r"><IcGift />
         <div><small>Récompense</small>
@@ -213,7 +213,7 @@ function HomeInner() {
   const shownSponsors = sponsors;
   useEffect(() => { (async () => {
     const nowIso = new Date().toISOString();
-    const { data } = await supabase.from("challenges").select("*").eq("status", "active").lte("starts_at", nowIso).gt("ends_at", nowIso).order("starts_at", { ascending: false }).limit(1);
+    const { data } = await supabase.from("challenges").select("*, category:challenge_categories(name)").eq("status", "active").lte("starts_at", nowIso).gt("ends_at", nowIso).order("starts_at", { ascending: false }).limit(1);
     const c = data?.[0] ?? null; setChal(c);
     supabase.rpc("tubetop_finalize_due_challenges").then(() => {});
     if (c) {
@@ -282,7 +282,7 @@ function HomeInner() {
           <span className="sp-lbl">Présenté par</span>
           <div className="sp-row">{shownSponsors.map((p) => <a key={p.id} href={p.link_url} target="_blank" rel="sponsored noopener noreferrer" aria-label={`${p.name} (sponsor)`}><img src={p.logo_url} alt={p.name} loading="lazy" /></a>)}</div>
         </div>}
-        {shown.length === 0 && <div className="tt-box"><p style={{ margin: 0 }}>Le trône est libre cette semaine ! Aucun Roi ni Reine pour le moment. Participez depuis l’Espace créateur : le créateur le plus actif remporte la couronne.</p>
+        {shown.length === 0 && <div className="tt-box"><p style={{ margin: 0 }}>Le trône est libre cette semaine ! Aucun Roi ni Reine pour le moment. Participez depuis l’Espace créateur : le créateur qui a le meilleur score TikTok remporte la couronne.</p>
           <p style={{ margin: "10px 0 0" }}><Link className="tt-btn red" href="/dashboard/contenus">Participer</Link></p></div>}
         {(["king", "queen"] as const).map((k) => { const list = rank.filter((r) => r.crown === k); const max = Math.max(1, ...list.map((r) => Number(r.score))); return (
           <div className="tt-box" key={k}>

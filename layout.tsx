@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 
 export const metadata: Metadata = {
   title: "TUBETOP — La scène des créateurs maliens",
-  description: "Découvre les créateurs maliens et leurs vidéos TikTok et YouTube, participe aux challenges et remporte la couronne TUBETOP.",
+  description: "Découvrez les créateurs maliens et leurs vidéos TikTok et YouTube, participez aux challenges et remportez la couronne TUBETOP.",
   openGraph: { title: "TUBETOP — La scène des créateurs maliens", description: "Vidéos, challenges et couronnes pour les créateurs maliens.", type: "website", locale: "fr_FR", siteName: "TUBETOP" },
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#030814" };

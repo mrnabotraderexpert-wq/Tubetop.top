@@ -6,7 +6,7 @@ export default function Confidentialite() {
     <Shell>
       <h2>Politique de confidentialité</h2>
       <div className="tt-box" style={{ lineHeight: 1.6 }}>
-        <p><b>Dernière mise à jour : 4 décembre 2026.</b> TUBETOP (tubetop.top) est une plateforme pour les créateurs maliens : elle présente leurs vidéos TikTok et YouTube (sans les héberger) et organise des challenges.</p>
+        <p><b>Dernière mise à jour : 7 décembre 2026.</b> TUBETOP (tubetop.top) est une plateforme pour les créateurs maliens : elle présente leurs vidéos TikTok et YouTube (sans les héberger) et organise des challenges.</p>
         <h3>Données collectées</h3>
         <p>Compte par e-mail : votre adresse e-mail et votre mot de passe (stocké de façon chiffrée par notre prestataire d’authentification). Connexion avec TikTok : votre identifiant TikTok (open_id), votre nom d’affichage et votre photo de profil (autorisation « user.info.basic »), ainsi que la liste de vos vidéos TikTok avec, pour chacune, le titre, la miniature, la durée, le nombre de vues, de j’aime, de commentaires et de partages (autorisation « video.list »). Nous ne recevons jamais votre mot de passe TikTok et ne publions rien sur votre compte.</p>
         <p>Profil : les informations que vous ajoutez (nom public, biographie, photo, bannière, liens et vidéos publiés). Statistiques : clics et consultations anonymes pour mesurer l’audience.</p>

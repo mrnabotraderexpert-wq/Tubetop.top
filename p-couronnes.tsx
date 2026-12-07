@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { Shell, AdminNav, PayRef } from "@/components/ui";
+import { Shell, AdminNav, PayRef, ImageUpload } from "@/components/ui";
 
 type E = { id: string; creator_id: string; week_start: string; method: string; amount: number; currency: string; reference: string; status: string; rejection_reason: string | null; created_at: string };
 
@@ -133,7 +133,8 @@ export default function AdminCouronnes() {
       <div className="tt-box"><div className="tt-form">
         <b>Sponsors du panneau Roi et Reine</b>
         <input placeholder="Nom du sponsor" maxLength={80} value={sn} onChange={(e) => setSn(e.target.value)} />
-        <input placeholder="Adresse du logo (https://…)" value={sl} onChange={(e) => setSl(e.target.value)} />
+        <ImageUpload bucket="tubetop-sponsors" value={sl} onChange={setSl} label="Envoyer le logo du sponsor" />
+        <input placeholder="… ou adresse du logo (https://…)" value={sl} onChange={(e) => setSl(e.target.value)} />
         <input placeholder="Lien du site (https://…)" value={su} onChange={(e) => setSu(e.target.value)} />
         <label style={{ fontSize: 12, color: "var(--mut)" }}>Début (facultatif)<input type="date" value={sd} onChange={(e) => setSd(e.target.value)} /></label>
         <label style={{ fontSize: 12, color: "var(--mut)" }}>Fin (facultatif)<input type="date" value={se} onChange={(e) => setSe(e.target.value)} /></label>
