@@ -49,7 +49,7 @@ function Inner() {
   const cats = [...new Map((list ?? []).filter((x) => x.category).map((x) => [x.category.id, x.category.name])).entries()] as [string, string][];
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from("challenges").select("*, category:challenge_categories(id,name)").in("status", ["active", "closed"]).order("starts_at", { ascending: false });
+    const { data } = await supabase.from("challenges").select("id,title,description,prize_text,starts_at,ends_at,entry_fee,status,created_at,sponsor_name,sponsor_amount,creator_user_id,launch_fee,launch_paid,image_url,links,video_url,sponsor_logo_url,category_id, category:challenge_categories(id,name)").in("status", ["active", "closed"]).order("starts_at", { ascending: false });
     setList((data ?? []) as Row[]);
   }, []);
   useEffect(() => { supabase.rpc("tubetop_finalize_due_challenges").then(() => load()); }, [load]);
@@ -69,6 +69,9 @@ function Inner() {
     }
   }, [c?.id]);
   useEffect(() => { loadChallenge(); const t = setInterval(loadChallenge, 30000); return () => clearInterval(t); }, [loadChallenge]);
+
+  // Changement de défi : ne pas garder le paiement ni le statut du précédent
+  useEffect(() => { setMine(null); setPayUrl(""); setVid(""); setMsg(""); setConsent(false); setGains([]); }, [c?.id]);
 
   async function fnError(error: any): Promise<string> {
     try { const j = await error.context.json(); return explain(String(j.error ?? error.message)); } catch { return explain(String(error?.message ?? error)); }

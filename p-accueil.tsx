@@ -214,7 +214,7 @@ function HomeInner() {
   const shownSponsors = sponsors;
   useEffect(() => { (async () => {
     const nowIso = new Date().toISOString();
-    const { data } = await supabase.from("challenges").select("*, category:challenge_categories(name)").eq("status", "active").lte("starts_at", nowIso).gt("ends_at", nowIso).order("starts_at", { ascending: false }).limit(1);
+    const { data } = await supabase.from("challenges").select("id,title,description,prize_text,starts_at,ends_at,entry_fee,status,created_at,sponsor_name,sponsor_amount,creator_user_id,launch_fee,launch_paid,image_url,links,video_url,sponsor_logo_url,category_id, category:challenge_categories(name)").eq("status", "active").lte("starts_at", nowIso).gt("ends_at", nowIso).order("starts_at", { ascending: false }).limit(1);
     const c = data?.[0] ?? null; setChal(c);
     supabase.rpc("tubetop_finalize_due_challenges").then(() => {});
     if (c) {

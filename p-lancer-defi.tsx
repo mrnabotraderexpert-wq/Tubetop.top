@@ -33,7 +33,10 @@ export default function LancerDefi() {
   // Crée (ou récupère) le lien Maya-Pay des frais de lancement d'un défi
   async function payLaunch(id: string) {
     const { data, error } = await supabase.functions.invoke("crown-maya", { body: { action: "launch_create", challenge_id: id } });
-    if (error || data?.error) { setMsg(ERR[data?.error] ?? "Paiement indisponible pour le moment."); return; }
+    if (error || data?.error) {
+      const code = data?.error ?? (await (error as any)?.context?.json?.().catch(() => null))?.error;
+      setMsg(ERR[code] ?? "Paiement indisponible pour le moment."); return;
+    }
     if (data?.status === "approved") { load(); return; }
     if (data?.pay_url) window.location.href = data.pay_url;
   }

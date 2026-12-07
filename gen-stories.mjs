@@ -6,11 +6,11 @@
 import fs from "node:fs";
 
 const SUPA = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://acuidfcrvyqrnwsessvl.supabase.co";
-const KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+const KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "sb_publishable_3R8QzjtI90gSq4Zd2KZdNg_caB_BrWK";
 const basePath = (fs.readFileSync("next.config.mjs", "utf8").match(/basePath:\s*"([^"]*)"/) || [, ""])[1];
 // Adresse publique : SITE_URL (adresse complète) > dépôt GitHub Pages (déduit de GITHUB_REPOSITORY) > https://tubetop.top
 const [ghOwner, ghRepo] = (process.env.GITHUB_REPOSITORY || "").split("/");
-const SITE = (process.env.SITE_URL || (ghRepo ? `https://${ghOwner.toLowerCase()}.github.io/${ghRepo}` : "https://tubetop.top" + basePath)).replace(/\/+$/, "");
+const SITE = (process.env.SITE_URL || "https://tubetop.top" + basePath).replace(/\/+$/, "");
 const OUT = "public/stories";
 const today = new Date().toISOString().slice(0, 10);
 
@@ -155,6 +155,6 @@ for (const ch of data?.challenges ?? []) {
 fs.writeFileSync(`${OUT}/index.html`, `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Web Stories TUBETOP</title><meta name="description" content="Les Web Stories TUBETOP : couronnes Roi et Reine, podiums des challenges."><link rel="canonical" href="${esc(url("stories/"))}"><style>body{margin:0;padding:28px 18px;background:#030814;color:#fff;font-family:Arial,sans-serif}main{max-width:640px;margin:0 auto}h1{color:#f5c542}a{display:block;margin:12px 0;padding:14px 16px;border:1px solid rgba(70,130,255,.4);border-radius:12px;color:#fff;text-decoration:none;background:#0a1432}small{color:#9fb0d0;display:block;margin-top:4px}</style></head><body><main><h1>Web Stories TUBETOP</h1>${list.map((s) => `<a href="${esc(s.loc)}">${esc(s.title)}<small>${esc(s.desc)}</small></a>`).join("")}<a href="${esc(url(""))}">← Retour au site</a></main></body></html>`);
 
 // Sitemap (à soumettre dans Google Search Console)
-const urls = [[url(""), "daily"], [url("resultats/"), "daily"], [url("challenge/"), "daily"], [url("stories/"), "weekly"], ...list.map((s) => [s.loc, "weekly"])];
+const urls = [[url(""), "daily"], [url("resultats/"), "daily"], [url("challenge/"), "daily"], [url("stories/"), "weekly"], ...["lancer-un-defi/", "sponsoriser/", "confidentialite/", "conditions/"].map((p) => [url(p), "monthly"]), ...list.map((s) => [s.loc, "weekly"])];
 fs.writeFileSync("public/sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(([l, f]) => `<url><loc>${esc(l)}</loc><lastmod>${today}</lastmod><changefreq>${f}</changefreq></url>`).join("\n")}\n</urlset>\n`);
 console.log(`stories: ${list.length} story(ies) générée(s) →`, list.map((s) => s.slug).join(", "));

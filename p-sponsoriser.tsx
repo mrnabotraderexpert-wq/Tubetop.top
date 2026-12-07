@@ -31,7 +31,10 @@ export default function Sponsoriser() {
   // Crée (ou récupère) le lien Maya-Pay d'une demande de sponsoring
   async function payRequest(id: string) {
     const { data, error } = await supabase.functions.invoke("crown-maya", { body: { action: "sponsor_create", request_id: id } });
-    if (error || data?.error) { setMsg(ERR[data?.error] ?? "Paiement indisponible pour le moment."); return; }
+    if (error || data?.error) {
+      const code = data?.error ?? (await (error as any)?.context?.json?.().catch(() => null))?.error;
+      setMsg(ERR[code] ?? "Paiement indisponible pour le moment."); return;
+    }
     if (data?.status === "approved") { load(); return; }
     if (data?.pay_url) window.location.href = data.pay_url;
   }

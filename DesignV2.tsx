@@ -70,7 +70,7 @@ export function ChallengeRail() {
   useEffect(() => {
     (async () => {
       const iso = new Date().toISOString();
-      const { data } = await supabase.from("challenges").select("*, category:challenge_categories(name)").eq("status", "active").lte("starts_at", iso).gt("ends_at", iso).order("ends_at", { ascending: true }).limit(8);
+      const { data } = await supabase.from("challenges").select("id,title,description,prize_text,starts_at,ends_at,entry_fee,status,created_at,sponsor_name,sponsor_amount,creator_user_id,launch_fee,launch_paid,image_url,links,video_url,sponsor_logo_url,category_id, category:challenge_categories(name)").eq("status", "active").lte("starts_at", iso).gt("ends_at", iso).order("ends_at", { ascending: true }).limit(8);
       const list = (data ?? []) as any[]; setRows(list);
       const res = await Promise.all(list.map((c) => supabase.rpc("tubetop_challenge_pool", { p_challenge: c.id })));
       setPools(Object.fromEntries(list.map((c, i) => { const d: any = res[i].data; return [c.id, Array.isArray(d) ? d[0] : d]; })));

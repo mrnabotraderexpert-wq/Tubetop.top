@@ -18,7 +18,7 @@ export default function AdminCouronnes() {
     const { data: adm } = await supabase.rpc("tubetop_is_admin");
     if (!adm) { setOk(false); return; }
     setOk(true);
-    const { data } = await supabase.from("crown_entries").select("*").order("created_at", { ascending: false }).limit(100);
+    const { data } = await supabase.from("crown_entries").select("id,creator_id,user_id,week_start,method,amount,currency,reference,status,rejection_reason,reviewed_by,reviewed_at,created_at,payout_address").order("created_at", { ascending: false }).limit(100);
     const list = (data ?? []) as E[]; setRows(list);
     const ids = [...new Set(list.map((r) => r.creator_id))];
     if (ids.length) {

@@ -78,7 +78,7 @@ export default function AdminChallenges() {
     const { data: s } = await supabase.auth.getSession(); if (!s.session) return setOk(false);
     const { data: adm } = await supabase.rpc("tubetop_is_admin"); if (!adm) return setOk(false);
     setOk(true);
-    const { data } = await supabase.from("challenges").select("*").order("starts_at", { ascending: false }); setList((data ?? []) as Row[]);
+    const { data } = await supabase.from("challenges").select("id,title,description,prize_text,starts_at,ends_at,entry_fee,status,created_at,sponsor_name,sponsor_amount,creator_user_id,launch_fee,launch_paid,image_url,links,video_url,sponsor_logo_url,category_id").order("starts_at", { ascending: false }); setList((data ?? []) as Row[]);
     const { data: po } = await supabase.from("challenge_payouts").select("*").order("created_at", { ascending: false }).limit(60);
     const pl = (po ?? []) as Row[];
     const pc = [...new Set(pl.map((r) => r.creator_id))]; const pn: Record<string, string> = {};
