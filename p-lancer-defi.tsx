@@ -25,7 +25,7 @@ export default function LancerDefi() {
   const load = useCallback(async () => {
     const { data: s } = await supabase.auth.getSession(); const u = s.session?.user.id; setLogged(!!u); if (!u) return;
     const { data: p } = await supabase.rpc("tubetop_payment_info"); setPay((p ?? {}) as Row);
-    const { data: m } = await supabase.from("challenges").select("id,title,status,starts_at,ends_at,entry_fee,launch_fee").eq("creator_user_id", u).order("created_at", { ascending: false }); setMine((m ?? []) as Row[]);
+    const { data: m } = await supabase.from("challenges").select("id,title,status,starts_at,ends_at,entry_fee,launch_fee,launch_paid").eq("creator_user_id", u).order("created_at", { ascending: false }); setMine((m ?? []) as Row[]);
     const { data: g } = await supabase.from("challenge_launcher_payouts").select("challenge_id,amount,status").eq("user_id", u); setGains((g ?? []) as Row[]);
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -36,6 +36,13 @@ export default function LancerDefi() {
     if (error || data?.error) { setMsg(ERR[data?.error] ?? "Paiement indisponible pour le moment."); return; }
     if (data?.status === "approved") { load(); return; }
     if (data?.pay_url) window.location.href = data.pay_url;
+  }
+
+  // Une fois le paiement des frais de lancement validé, le lanceur publie lui-même son défi
+  async function publish(id: string) {
+    const { error } = await supabase.rpc("tubetop_publish_launched_challenge", { p_id: id });
+    setMsg(error ? "Publication impossible : le défi a expiré ou le paiement n’est pas encore validé." : "Votre défi est publié !");
+    load();
   }
 
   async function submit() {
@@ -52,7 +59,7 @@ export default function LancerDefi() {
   }
 
   // Confirmation automatique : vérifie les paiements Maya-Pay en attente tant qu'un défi attend son paiement
-  const hasDraft = mine.some((c) => c.status === "draft");
+  const hasDraft = mine.some((c) => c.status === "draft" && !c.launch_paid);
   useEffect(() => {
     if (!hasDraft) return;
     const t = setInterval(async () => { await supabase.functions.invoke("crown-maya", { body: { action: "sync" } }); load(); }, 6000);
@@ -64,7 +71,7 @@ export default function LancerDefi() {
     <Shell>
       <h2>Lancer mon défi</h2>
       <div className="tt-box"><small style={{ color: "var(--mut)" }}>
-        Vous fixez les frais de participation. Ils sont répartis ainsi : 50 % alimentent la cagnotte des trois gagnants, 20 % vous reviennent en tant que lanceur du défi, 30 % servent à l’entretien de la plateforme. Votre défi est publié automatiquement dès que le paiement des frais de lancement est confirmé{pay["challenge.launch_fee"] != null ? ` (${fmt(Number(pay["challenge.launch_fee"]))} FCFA)` : ""}.
+        Vous fixez les frais de participation. Ils sont répartis ainsi : 50 % alimentent la cagnotte des trois gagnants, 20 % vous reviennent en tant que lanceur du défi, 30 % servent à l’entretien de la plateforme. Dès que le paiement des frais de lancement est confirmé, un bouton « Publier mon défi » apparaît ci-dessous : touchez-le pour mettre votre défi en ligne{pay["challenge.launch_fee"] != null ? ` (${fmt(Number(pay["challenge.launch_fee"]))} FCFA)` : ""}.
       </small></div>
         <div className="tt-box"><div className="tt-form">
           <input placeholder="Titre du défi" maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -92,8 +99,9 @@ export default function LancerDefi() {
         </div></div>
       {mine.length > 0 && <div className="tt-box"><b>Mes défis</b>
         {mine.map((c) => { const g = gains.find((x) => x.challenge_id === c.id); return (
-          <p key={c.id} style={{ margin: "8px 0" }}>{c.title} — {c.status === "draft" && new Date(c.ends_at).getTime() <= Date.now() ? "Expiré (non payé)" : (ST[c.status] ?? c.status)} · {dFR(c.starts_at)} → {dFR(c.ends_at)} · {fmt(c.entry_fee)} FCFA
-            {c.status === "draft" && new Date(c.ends_at).getTime() > Date.now() && <> · <a href="#" onClick={(e) => { e.preventDefault(); payLaunch(c.id); }}>Payer {fmt(Number(c.launch_fee))} FCFA</a></>}
+          <p key={c.id} style={{ margin: "8px 0" }}>{c.title} — {c.status === "draft" && new Date(c.ends_at).getTime() <= Date.now() ? "Expiré (non publié)" : c.status === "draft" && c.launch_paid ? "Paiement validé — prêt à publier" : (ST[c.status] ?? c.status)} · {dFR(c.starts_at)} → {dFR(c.ends_at)} · {fmt(c.entry_fee)} FCFA
+            {c.status === "draft" && c.launch_paid && new Date(c.ends_at).getTime() > Date.now() && <> · <button className="tt-btn red" onClick={() => publish(c.id)}>Publier mon défi</button></>}
+            {c.status === "draft" && !c.launch_paid && new Date(c.ends_at).getTime() > Date.now() && <> · <a href="#" onClick={(e) => { e.preventDefault(); payLaunch(c.id); }}>Payer {fmt(Number(c.launch_fee))} FCFA</a></>}
             {g ? ` · ma part : ${fmt(Number(g.amount))} FCFA (${g.status === "paid" ? "payée" : "à payer"})` : ""}</p>); })}
       </div>}
     </Shell>

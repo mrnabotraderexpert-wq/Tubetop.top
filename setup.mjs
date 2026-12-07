@@ -16,6 +16,7 @@ const map = {
   "p-lancer-defi.tsx": "app/lancer-un-defi/page.tsx",
   "p-sponsoriser.tsx": "app/sponsoriser/page.tsx",
   "p-adm-demandes.tsx": "app/admin/demandes/page.tsx",
+  "p-adm-pubs.tsx": "app/admin/publicites/page.tsx",
   "p-tiktok-callback.tsx": "app/auth/tiktok/page.tsx",
   "p-confidentialite.tsx": "app/confidentialite/page.tsx",
   "p-conditions.tsx": "app/conditions/page.tsx",

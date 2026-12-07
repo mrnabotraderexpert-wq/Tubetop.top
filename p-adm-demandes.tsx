@@ -12,7 +12,7 @@ export default function AdminDemandes() {
   const load = useCallback(async () => {
     const { data: s } = await supabase.auth.getSession(); if (!s.session) return setOk(false);
     const { data: adm } = await supabase.rpc("tubetop_is_admin"); if (!adm) return setOk(false); setOk(true);
-    const { data: d } = await supabase.from("challenges").select("id,title,starts_at,ends_at,entry_fee,launch_fee,creator_user_id").eq("status", "draft").not("creator_user_id", "is", null).order("created_at"); setDefis((d ?? []) as Row[]);
+    const { data: d } = await supabase.from("challenges").select("id,title,starts_at,ends_at,entry_fee,launch_fee,creator_user_id").eq("status", "draft").eq("launch_paid", false).not("creator_user_id", "is", null).order("created_at"); setDefis((d ?? []) as Row[]);
     const { data: sp } = await supabase.from("sponsor_requests").select("*").eq("status", "pending").order("created_at"); setSpons((sp ?? []) as Row[]);
     const { data: g } = await supabase.from("challenge_launcher_payouts").select("*").eq("status", "to_pay").order("created_at"); setGains((g ?? []) as Row[]);
     const { data: st } = await supabase.from("admin_settings").select("key,value").in("key", ["challenge.launch_fee", "crown.sponsor_min_amount"]);

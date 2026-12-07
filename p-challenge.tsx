@@ -3,7 +3,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import { Shell, Avatar, fmt, LaunchCta } from "@/components/ui";
+import { Shell, Avatar, fmt, LaunchCta, AdSlot } from "@/components/ui";
 
 type Row = Record<string, any>;
 const ERR: Record<string, string> = {
@@ -99,7 +99,7 @@ function Inner() {
 
   if (list === undefined) return <Shell><p className="tt-msg">Chargement…</p></Shell>;
   const filterBar = cats.length > 0 && <div className="tt-cats filter" role="tablist" aria-label="Catégories de challenges" style={{ margin: "6px 0 12px" }}><button className={"tt-chip" + (!cat ? " on" : "")} onClick={() => setCat("")}>Toutes</button>{cats.map(([id, name]) => <button key={id} className={"tt-chip" + (cat === id ? " on" : "")} onClick={() => setCat(id)}>{name}</button>)}</div>;
-  if (!c) return <Shell><h2>Challenges</h2>{filterBar}<p className="tt-msg">{list.length ? "Aucun challenge dans cette catégorie pour le moment." : "Aucun challenge pour le moment. Revenez bientôt."}</p></Shell>;
+  if (!c) return <Shell><h2>Challenges</h2>{filterBar}<AdSlot placement="category_banner" /><p className="tt-msg">{list.length ? "Aucun challenge dans cette catégorie pour le moment." : "Aucun challenge pour le moment. Revenez bientôt."}</p></Shell>;
   const t = remain(c.ends_at, now); const open = c.status === "active" && !t.done && new Date(c.starts_at).getTime() <= now;
   const max = Math.max(1, ...rank.map((r) => Number(r.score)));
   const podium = rank.slice(0, 3);
@@ -109,6 +109,7 @@ function Inner() {
 .ch-hero h1{font-size:clamp(26px,4vw,40px)!important;letter-spacing:-.5px;line-height:1.1}.ch-tag{background:linear-gradient(90deg,#ffe28a,#ffc21a)!important;color:#1a1100!important}
 .ch-img{max-height:320px!important;border-radius:20px!important;box-shadow:0 18px 40px -18px #000}
 .ch-cd div{min-width:68px!important;background:linear-gradient(180deg,rgba(255,194,26,.16),rgba(122,60,255,.14))!important;border-color:rgba(255,214,107,.45)!important}.ch-cd b{color:#ffe28a;font-size:28px!important}`}</style>
+      <AdSlot placement="category_banner" />
       <LaunchCta />
       {filterBar}
       <div className="tt-box ch-hero">

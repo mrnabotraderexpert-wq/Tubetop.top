@@ -4,7 +4,7 @@ import TikTokLogin from "@/components/TikTokLogin";
 import TikTokVideos from "@/components/TikTokVideos";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
-import { Shell, fmt } from "@/components/ui";
+import { Shell, fmt, AdSlot } from "@/components/ui";
 
 type Cr = { id: string; handle: string; public_name: string; country_code: string | null; crown_category: string | null };
 type V = { id: string; title: string; platform: "youtube" | "tiktok"; url: string; status: string; thumbnail_url: string | null };
@@ -203,6 +203,7 @@ export default function MesContenus() {
     <Shell><h2>Mes contenus — {cr.public_name}</h2>
       <p><Link className="tt-btn" href={`/creator?h=${encodeURIComponent(cr.handle)}`}>Voir mon profil public</Link>{" "}
         <Link className="tt-btn" href="/dashboard/links">Mes liens promo</Link></p>
+      <AdSlot placement="creator_dashboard" />
       <>
       <div className="tt-box"><div className="tt-form">
         <b>Roi / Reine de la semaine</b>

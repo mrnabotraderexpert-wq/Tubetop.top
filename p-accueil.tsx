@@ -6,7 +6,7 @@ import { section, mostFollowed, newCreators, type Video, type Creator } from "@/
 import { supabase } from "@/lib/supabase";
 import { CROWN_SRC } from "@/lib/crownImg";
 import { HeroV2, ChallengeRail, CrownDuo, DESIGN_V2_CSS } from "@/components/DesignV2";
-import { Shell, VideoCard, CreatorCard, Avatar, fmt, IcPlay, IcTrophy, IcCrown, IcClock, IcGift, IcTikTok, IcChart, LaunchCta } from "@/components/ui";
+import { Shell, VideoCard, CreatorCard, Avatar, fmt, IcPlay, IcTrophy, IcCrown, IcClock, IcGift, IcTikTok, IcChart, LaunchCta, AdSlot } from "@/components/ui";
 
 const ROWS: [string, string, string][] = [
   ["global_trending", "Tendances", "Tendances"],
@@ -239,6 +239,7 @@ function HomeInner() {
       <HeroV2 king={heroCrown} />
       <ChallengeRail />
       <LaunchCta compact />
+      <AdSlot placement="home_banner" />
 
       <div className="hm2">
         <section id="videos" className="hm-anchor" aria-label="Vidéos populaires">
@@ -247,6 +248,7 @@ function HomeInner() {
           {!loaded && <p className="tt-msg">Chargement du catalogue…</p>}
           {loaded && popularVideos.length === 0 && <p className="tt-msg">{(pf || q) ? "Aucun résultat pour cette recherche." : "Le catalogue est en cours de constitution. Revenez très vite !"}</p>}
           <div className="pop">{popularVideos.map((v) => <VideoCard key={v.id} v={v} />)}</div>
+          <AdSlot placement="feed_inline" />
         </section>
 
         <section className="rk-panel hm-anchor" id="classement" aria-label="Classement de la semaine">

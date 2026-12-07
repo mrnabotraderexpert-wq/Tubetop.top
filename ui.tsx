@@ -309,8 +309,37 @@ function BottomNav() {
   return <nav className="tt-bn" aria-label="Navigation mobile">{items.map(([h, l, k, a]) => <Link key={h} href={h} className={a ? "on" : ""} aria-current={a ? "page" : undefined}>{k === "user" ? <IcUser /> : <NavIc k={k} />}<span>{l}</span></Link>)}</nav>;
 }
 
+/* Publicité gérée par l'admin (table advertisements) — distincte du sponsoring (logos « Partenaires », cagnottes de défis).
+   Toujours marquée « Publicité » ; masquée s'il n'y en a aucune en ligne (la sécurité de la table ne renvoie que les pubs actives dans leurs dates). */
+type Ad = { id: string; title: string; image_url: string | null; target_url: string };
+export type AdPlacement = "home_banner" | "feed_inline" | "category_banner" | "creator_dashboard";
+export function AdSlot({ placement }: { placement: AdPlacement }) {
+  const [ads, setAds] = useState<Ad[]>([]); const [i, setI] = useState(0);
+  useEffect(() => {
+    supabase.from("advertisements").select("id,title,image_url,target_url").eq("placement", placement).eq("status", "active").order("created_at", { ascending: false }).limit(10)
+      .then(({ data }) => setAds((data ?? []) as Ad[]));
+  }, [placement]);
+  useEffect(() => {
+    if (ads.length < 2) return;
+    const t = setInterval(() => setI((n) => (n + 1) % ads.length), 8000);
+    return () => clearInterval(t);
+  }, [ads.length]);
+  const ad = ads[i % (ads.length || 1)];
+  if (!ad) return null;
+  return (
+    <aside className="tt-ad" aria-label="Publicité">
+      <a href={ad.target_url} target="_blank" rel="sponsored noopener noreferrer">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {ad.image_url && <img src={ad.image_url} alt={ad.title} loading="lazy" />}
+        <span className="tt-ad-t">{ad.title}</span>
+      </a>
+      <span className="tt-ad-lbl">Publicité</span>
+    </aside>
+  );
+}
+
 export function AdminNav({ active }: { active: string }) {
-  const items: [string, string][] = [["/admin", "Vue d’ensemble"], ["/admin/challenges", "Challenges"], ["/admin/contenu", "Contenu"], ["/admin/couronnes", "Couronnes et paiements"], ["/admin/demandes", "Demandes"]];
+  const items: [string, string][] = [["/admin", "Vue d’ensemble"], ["/admin/challenges", "Challenges"], ["/admin/contenu", "Contenu"], ["/admin/couronnes", "Couronnes et paiements"], ["/admin/demandes", "Demandes"], ["/admin/publicites", "Publicités"]];
   return <nav className="tt-adnav">{items.map(([h, l]) => <Link key={h} href={h} className={"tt-chip" + (active === h ? " on" : "")}>{l}</Link>)}</nav>;
 }
 
@@ -542,6 +571,11 @@ background:radial-gradient(1100px 560px at 85% -6%,rgba(29,107,255,.30),transpar
 .tt-pm-i img{display:block;height:22px;width:auto;max-width:110px;object-fit:contain;filter:grayscale(1);opacity:.85}.tt-pm-i:hover img{filter:none;opacity:1}
 @keyframes tt-pm-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 @media (prefers-reduced-motion:reduce){.tt-pm-track{animation:none}.tt-pm-view{overflow-x:auto;-webkit-mask-image:none;mask-image:none}.tt-pm-set[aria-hidden="true"]{display:none}}
+.tt-ad{position:relative;max-width:1100px;margin:12px auto;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:rgba(255,255,255,.04)}
+.tt-ad a{display:block;color:inherit;text-decoration:none}
+.tt-ad img{display:block;width:100%;max-height:190px;object-fit:cover}
+.tt-ad-t{display:block;padding:10px 14px;font-weight:700;font-size:14px}
+.tt-ad-lbl{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.7);color:#fff;font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:3px 8px;border-radius:999px}
 @media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 @media(max-width:1100px){.tt-grid{grid-template-columns:repeat(3,1fr)}.tt-nl{padding:10px 8px;font-size:13px}.tt-nl svg{display:none}}
 @media(max-width:900px){
