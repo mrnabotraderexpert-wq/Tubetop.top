@@ -332,10 +332,42 @@ function HoloPointer() {
   return null;
 }
 
+/* Bandeau défilant des partenaires (sponsors actifs de crown_sponsors ; masqué s'il n'y en a aucun) */
+type Partner = { id: string; name: string; logo_url: string | null; link_url: string };
+export function PartnersMarquee() {
+  const [list, setList] = useState<Partner[]>([]);
+  useEffect(() => {
+    supabase.from("crown_sponsors").select("id,name,logo_url,link_url").eq("is_active", true).order("sort_order").order("created_at")
+      .then(({ data }) => setList((data ?? []) as Partner[]));
+  }, []);
+  if (list.length === 0) return null;
+  const reps = Math.max(1, Math.ceil(8 / list.length));
+  const set = Array.from({ length: reps }, () => list).flat();
+  const dur = Math.max(20, set.length * 4);
+  const items = (hidden: boolean) => set.map((p, i) => (
+    <a key={(hidden ? "b" : "a") + i} className="tt-pm-i" href={p.link_url} target="_blank" rel="sponsored noopener noreferrer"
+      aria-label={hidden ? undefined : `${p.name} (partenaire)`} tabIndex={hidden ? -1 : undefined}>
+      {p.logo_url ? <img src={p.logo_url} alt={hidden ? "" : p.name} loading="lazy" /> : <b>{p.name}</b>}
+    </a>
+  ));
+  return (
+    <section className="tt-pm" aria-label="Nos partenaires">
+      <span className="tt-pm-lbl">Partenaires</span>
+      <div className="tt-pm-view">
+        <div className="tt-pm-track" style={{ animationDuration: `${dur}s` }}>
+          <div className="tt-pm-set">{items(false)}</div>
+          <div className="tt-pm-set" aria-hidden="true">{items(true)}</div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function Shell({ children }: { children: React.ReactNode }) {
   return <div className="tt"><TubeStyle /><HoloPointer />
     <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true"><defs><linearGradient id="ttgold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff1b0" /><stop offset=".45" stopColor="#f5c542" /><stop offset="1" stopColor="#c98a0a" /></linearGradient></defs></svg>
     <TopBar />
+    <PartnersMarquee />
     <main className="tt-main">{children}
       <p className="tt-foot">Contenus référencés depuis les interfaces officielles de YouTube et TikTok, avec leurs lecteurs officiels. Chaque contenu appartient à son créateur ; un référencement n’est pas un partenariat. Les abonnés affichés sont ceux de la plateforme d’origine.</p>
       <p className="tt-foot"><a href="/confidentialite/">Politique de confidentialité</a> · <a href="/conditions/">Conditions d’utilisation</a> · <a href="/lancer-un-defi/">Lancer un défi</a> · <a href="/sponsoriser/">Sponsoriser</a></p>
@@ -500,6 +532,16 @@ background:radial-gradient(1100px 560px at 85% -6%,rgba(29,107,255,.30),transpar
 .tt-foot a{color:#c6d4f0;text-decoration:underline;text-decoration-color:rgba(159,176,208,.4);text-underline-offset:3px}
 .tt-foot a:hover{color:#fff;text-decoration-color:var(--cy)}
 .tt-foot+.tt-foot{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.tt-pm{display:flex;align-items:center;gap:10px;max-width:1100px;margin:8px auto 0;padding:6px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.04)}
+.tt-pm-lbl{flex:none;font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
+.tt-pm-view{flex:1;min-width:0;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+.tt-pm-track{display:flex;width:max-content;animation:tt-pm-scroll 30s linear infinite}
+.tt-pm-view:hover .tt-pm-track,.tt-pm-view:focus-within .tt-pm-track{animation-play-state:paused}
+.tt-pm-set{display:flex;align-items:center;gap:10px;padding-right:10px}
+.tt-pm-i{display:inline-flex;align-items:center;justify-content:center;flex:none;background:#fff;border-radius:8px;padding:4px 12px;min-height:34px;color:#111;font-size:13px}
+.tt-pm-i img{display:block;height:22px;width:auto;max-width:110px;object-fit:contain;filter:grayscale(1);opacity:.85}.tt-pm-i:hover img{filter:none;opacity:1}
+@keyframes tt-pm-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.tt-pm-track{animation:none}.tt-pm-view{overflow-x:auto;-webkit-mask-image:none;mask-image:none}.tt-pm-set[aria-hidden="true"]{display:none}}
 @media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 @media(max-width:1100px){.tt-grid{grid-template-columns:repeat(3,1fr)}.tt-nl{padding:10px 8px;font-size:13px}.tt-nl svg{display:none}}
 @media(max-width:900px){
