@@ -67,7 +67,7 @@ export function HeroV2({ king }: { king: CrownRow | null }) {
 export function IntroVideo() {
   return (
     <video autoPlay muted loop playsInline preload="metadata" poster="/couronne-poster.jpg" src="/couronne.mp4" aria-label="Animation de la couronne TUBETOP"
-      style={{ display: "block", width: "100%", maxWidth: 420, aspectRatio: "9 / 16", objectFit: "cover", margin: "16px auto 0", borderRadius: 24 }} />
+      style={{ display: "block", width: "100%", maxHeight: 150, aspectRatio: "2.4 / 1", objectFit: "cover", margin: "12px 0 0", borderRadius: 18 }} />
   );
 }
 
