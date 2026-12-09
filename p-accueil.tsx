@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { section, mostFollowed, newCreators, type Video, type Creator } from "@/lib/catalog";
 import { supabase } from "@/lib/supabase";
 import { CROWN_SRC } from "@/lib/crownImg";
-import { HeroV2, ChallengeRail, CrownDuo, DESIGN_V2_CSS } from "@/components/DesignV2";
+import { HeroV2, IntroVideo, CrownSteps, ChallengeRail, CrownDuo, DESIGN_V2_CSS } from "@/components/DesignV2";
 import { Shell, VideoCard, CreatorCard, Avatar, fmt, IcPlay, IcTrophy, IcCrown, IcClock, IcGift, IcTikTok, IcChart, LaunchCta, AdSlot } from "@/components/ui";
 
 const ROWS: [string, string, string][] = [
@@ -236,7 +236,9 @@ function HomeInner() {
   return (
     <Shell>
       <style>{HOME_CSS}</style><style>{DESIGN_V2_CSS}</style>
+      <IntroVideo />
       <HeroV2 king={heroCrown} />
+      <CrownSteps />
       <ChallengeRail />
       <LaunchCta compact />
       <AdSlot placement="home_banner" />

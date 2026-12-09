@@ -52,13 +52,44 @@ export function HeroV2({ king }: { king: CrownRow | null }) {
       <div className="v2-txt">
         <Flag />
         <h1><em>La scène des</em><span>créateurs</span><mark>maliens</mark></h1>
-        <p>Découvrez les vidéos qui font le buzz.<br />Participez aux challenges. Remportez <b>la couronne.</b></p>
+        <p>Chaque semaine, le Mali couronne son Roi et sa Reine.<br />Participez avec votre vidéo. Remportez <b>la couronne.</b></p>
         <div className="v2-cta">
-          <Link className="v2-btn gold" href="/#videos"><IcPlay s={22} /><span>Explorer les vidéos</span><i>›</i></Link>
-          <Link className="v2-btn ghost" href="/challenge"><IcTrophy s={22} /><span>Voir les challenges</span><i>›</i></Link>
+          <Link className="v2-btn gold" href="/dashboard/contenus"><IcTrophy s={22} /><span>Participer à la couronne</span><i>›</i></Link>
+          <Link className="v2-btn ghost" href="/resultats"><IcPlay s={22} /><span>Voir les gagnants</span><i>›</i></Link>
         </div>
       </div>
       {king ? <Link href={`/creator?h=${encodeURIComponent(king.handle)}`} style={{ display: "contents" }}>{art}</Link> : art}
+    </section>
+  );
+}
+
+/* ───────── Animation d'accueil (muette, en boucle) ───────── */
+export function IntroVideo() {
+  return (
+    <video autoPlay muted loop playsInline preload="metadata" poster="/couronne-poster.jpg" src="/couronne.mp4" aria-label="Animation de la couronne TUBETOP"
+      style={{ display: "block", width: "100%", maxWidth: 420, aspectRatio: "9 / 16", objectFit: "cover", margin: "16px auto 0", borderRadius: 24 }} />
+  );
+}
+
+/* ───────── Couronne : étapes, confiance, partage ───────── */
+export function CrownSteps() {
+  const [pool, setPool] = useState<number | null>(null);
+  useEffect(() => { supabase.rpc("tubetop_crown_pools").then(({ data }: any) => { const p = (data ?? []).find((x: any) => x.currency === "XOF"); setPool(p ? Number(p.prize_pool) : null); }); }, []);
+  const share = "https://wa.me/?text=" + encodeURIComponent("Qui sera le Roi ou la Reine de la semaine ? Participez sur https://tubetop.top");
+  return (
+    <section className="v2-chs" aria-label="Comment participer">
+      <div className="v2-sh"><h2>Comment gagner la couronne</h2><Link href="/conditions">Règlement →</Link></div>
+      <ol style={{ lineHeight: 1.9, paddingLeft: 20, margin: "0 0 14px" }}>
+        <li>Connectez-vous et ajoutez votre vidéo.</li>
+        <li>Payez votre participation de la semaine.</li>
+        <li>Partagez votre vidéo et suivez les résultats.</li>
+      </ol>
+      {pool !== null && <p>Cagnotte de la semaine : <b>{pool.toLocaleString("fr-FR")} FCFA</b></p>}
+      <p><b>70 %</b> des frais de participation vont à la cagnotte et <b>30 %</b> à la plateforme. La cagnotte est partagée à parts égales entre les gagnants.<br />Score : vues + 3 × likes + 5 × partages.</p>
+      <div className="v2-cta">
+        <a className="v2-btn gold sm" href={share} target="_blank" rel="noopener noreferrer"><span>Partager sur WhatsApp</span></a>
+        <Link className="v2-btn ghost sm" href="/resultats"><span>Anciens gagnants</span></Link>
+      </div>
     </section>
   );
 }
