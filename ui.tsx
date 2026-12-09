@@ -402,7 +402,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <main className="tt-main">{children}
       <p className="tt-foot">Contenus référencés depuis les interfaces officielles de YouTube et TikTok, avec leurs lecteurs officiels. Chaque contenu appartient à son créateur ; un référencement n’est pas un partenariat. Les abonnés affichés sont ceux de la plateforme d’origine.</p>
       <p className="tt-foot"><a href="/confidentialite/">Politique de confidentialité</a> · <a href="/conditions/">Conditions d’utilisation</a> · <a href="/lancer-un-defi/">Lancer un défi</a> · <a href="/sponsoriser/">Sponsoriser</a> · <a href={WA_HELP} target="_blank" rel="noopener noreferrer">Aide WhatsApp</a></p>
-      <a href={WA_HELP} target="_blank" rel="noopener noreferrer" aria-label="Aide sur WhatsApp" style={{ position: "fixed", right: 14, bottom: "calc(14px + env(safe-area-inset-bottom, 0px))", zIndex: 50, background: "#25d366", color: "#062b14", fontWeight: 800, fontSize: 14, padding: "11px 16px", borderRadius: 999, textDecoration: "none", boxShadow: "0 6px 20px rgba(0,0,0,.45)" }}>Aide WhatsApp</a>
+      <a href={WA_HELP} target="_blank" rel="noopener noreferrer" aria-label="Assistance TUBETOP sur WhatsApp" className="tt-wa">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/wa-assistance.png" alt="TUBETOP Assistance WhatsApp 24/7" width={76} height={76} /></a>
     </main>
     <BottomNav />
   </div>;
@@ -738,4 +738,8 @@ background:radial-gradient(200px circle at var(--mx,50%) var(--my,-60%),rgba(120
   .tt-bn a.on{color:#ffd66b;background:linear-gradient(180deg,rgba(255,194,26,.2),rgba(122,60,255,.14));box-shadow:inset 0 0 0 1.5px rgba(255,214,107,.7),0 0 20px rgba(255,194,26,.3)}
   .tt-bn a.on::before{background:linear-gradient(90deg,#ffe28a,#ffc21a);box-shadow:0 0 12px #ffc21a}
   .tt-bn a.on svg{filter:drop-shadow(0 0 6px rgba(255,194,26,.8))}
+
+.tt-wa{position:fixed;right:14px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:50;display:block;width:76px;height:76px;border-radius:50%;filter:drop-shadow(0 6px 14px rgba(0,0,0,.5));transition:transform .2s}
+.tt-wa:hover{transform:scale(1.06)}.tt-wa img{display:block;width:100%;height:100%;object-fit:contain}
+@media(max-width:900px){.tt-wa{width:62px;height:62px;right:10px;bottom:calc(92px + env(safe-area-inset-bottom,0px))}}
 `;

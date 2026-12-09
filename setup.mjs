@@ -36,6 +36,7 @@ const map = {
   "sitemap.xml": "public/sitemap.xml",
   "robots.txt": "public/robots.txt",
   "couronne.mp4": "public/couronne.mp4",
+  "wa-assistance.png": "public/wa-assistance.png",
   "couronne-poster.jpg": "public/couronne-poster.jpg",
 };
 for (const [src, dest] of Object.entries(map)) {
