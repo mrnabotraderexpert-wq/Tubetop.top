@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
-import { CROWN_SRC } from "@/lib/crownImg";
+import { CROWN_SRC, CROWN_ALPHA_SRC } from "@/lib/crownImg";
 import { Avatar, fmt, IcPlay, IcTrophy, IcCrown, IcTikTok, IcClock, IcGift } from "@/components/ui";
 
 /* ───────── Données ───────── */
@@ -36,7 +36,7 @@ export function HeroV2({ king }: { king: CrownRow | null }) {
       <span className="v2-tile yt" aria-label="YouTube"><IcPlay s={38} /></span>
       <span className="v2-tile cl" aria-hidden="true"><IcPlay s={22} /></span>
       <div className="v2-crownbox">
-        <img className="v2-crown" src={CROWN_SRC} alt="" />
+        <img className="v2-crown" src={CROWN_ALPHA_SRC} alt="" />
         <span className="v2-playdot" aria-hidden="true"><IcPlay s={30} /></span>
       </div>
       <div className="v2-pod" aria-hidden="true"><i /><i /><i /></div>
@@ -76,22 +76,41 @@ export function CrownSteps() {
   const [pool, setPool] = useState<number | null>(null);
   useEffect(() => { supabase.rpc("tubetop_crown_pools").then(({ data }: any) => { const p = (data ?? []).find((x: any) => x.currency === "XOF"); setPool(p ? Number(p.prize_pool) : null); }); }, []);
   const share = "https://wa.me/?text=" + encodeURIComponent("Qui sera le Roi ou la Reine de la semaine ? Participez sur https://tubetop.top");
+  const steps: [string, string, string][] = [
+    ["cam", "Connectez-vous", "et ajoutez votre vidéo."],
+    ["wallet", "Payez votre participation", "de la semaine."],
+    ["share", "Partagez votre vidéo", "et suivez les résultats."],
+  ];
   return (
-    <section className="v2-chs" aria-label="Comment participer">
+    <section className="v2-chs v2-how" aria-label="Comment participer">
       <div className="v2-sh"><h2>Comment gagner la couronne</h2><Link href="/conditions">Règlement →</Link></div>
-      <ol style={{ lineHeight: 1.9, paddingLeft: 20, margin: "0 0 14px" }}>
-        <li>Connectez-vous et ajoutez votre vidéo.</li>
-        <li>Payez votre participation de la semaine.</li>
-        <li>Partagez votre vidéo et suivez les résultats.</li>
+      <ol className="hw-steps">
+        {steps.map(([k, t, d], i) => (
+          <li key={k}><span className="hw-n">{i + 1}</span><div><b>{t}</b><small>{d}</small></div><span className="hw-ic"><HowIc k={k} /></span></li>
+        ))}
       </ol>
-      {pool !== null && <p>Cagnotte de la semaine : <b>{pool.toLocaleString("fr-FR")} FCFA</b></p>}
-      <p><b>70 %</b> des frais de participation vont à la cagnotte et <b>30 %</b> à la plateforme. La cagnotte est partagée à parts égales entre les gagnants.<br />Score : vues + 3 × likes + 5 × partages.</p>
+      {pool !== null && <div className="hw-pool"><span>Cagnotte de la semaine</span><b>{pool.toLocaleString("fr-FR")} <em>FCFA</em></b></div>}
+      <div className="hw-split" aria-label="Répartition des frais de participation">
+        <div className="gold"><b>70 %</b><span>à la cagnotte</span></div>
+        <div className="blue"><b>30 %</b><span>à la plateforme</span></div>
+      </div>
+      <p className="hw-note">La cagnotte est partagée à parts égales entre les gagnants.</p>
+      <p className="hw-score"><span>Score</span> vues + 3 × likes + 5 × partages</p>
       <div className="v2-cta">
         <a className="v2-btn gold sm" href={share} target="_blank" rel="noopener noreferrer"><span>Partager sur WhatsApp</span></a>
         <Link className="v2-btn ghost sm" href="/resultats"><span>Anciens gagnants</span></Link>
       </div>
     </section>
   );
+}
+
+function HowIc({ k }: { k: string }) {
+  const p: Record<string, React.ReactNode> = {
+    cam: <><rect x="3" y="5" width="13" height="14" rx="3" /><path d="M16 10.5l5-2.5v8l-5-2.5" /></>,
+    wallet: <><rect x="3" y="6" width="18" height="13" rx="3" /><path d="M3 10h18M16 14.5h2" /></>,
+    share: <><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="6" r="2.5" /><circle cx="18" cy="18" r="2.5" /><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6" /></>,
+  };
+  return <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{p[k]}</svg>;
 }
 
 /* ───────── Challenges (vidéo, titre, récompense, compte à rebours) ───────── */
@@ -242,4 +261,61 @@ a.v2-throne:hover{transform:translateY(-4px);box-shadow:0 0 60px rgba(255,194,26
  .v2-ch,.v2-ch.hot{flex-basis:84%}.v2-duo{gap:10px}.v2-throne{padding:4px 8px 16px}.v2-tcrown{padding-top:66px}.v2-tcrown img{width:104px}.v2-throne h3{font-size:17px}.v2-ribbon{font-size:10px;padding:5px 10px}
 }
 @media(max-width:380px){.v2-btn{font-size:15px;min-height:52px}.v2-duo{grid-template-columns:1fr}}
+
+.v2-how{position:relative;padding:clamp(16px,4vw,26px);border-radius:26px;overflow:hidden;border:1px solid rgba(255,214,107,.4);background:radial-gradient(420px 220px at 100% 0,rgba(255,194,26,.16),transparent 70%),radial-gradient(360px 240px at 0 100%,rgba(61,160,255,.18),transparent 70%),linear-gradient(170deg,rgba(26,20,78,.88),rgba(6,9,30,.96));box-shadow:0 0 0 1px rgba(61,160,255,.18),0 18px 44px -18px rgba(0,0,0,.9),0 0 36px rgba(122,60,255,.22),inset 0 1px 0 rgba(255,255,255,.08)}
+.v2-how::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,transparent,#ffd66b,#3da0ff,transparent);opacity:.9}
+.v2-how .v2-sh{margin:0 0 16px;align-items:flex-start}
+.v2-how .v2-sh h2{font-size:clamp(19px,5.4vw,28px);line-height:1.2}
+.v2-how .v2-sh a{flex:none;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,214,107,.55);background:rgba(255,194,26,.08);font-size:13px}
+.hw-steps{list-style:none;margin:0 0 16px;padding:0;position:relative;display:flex;flex-direction:column;gap:10px}
+.hw-steps::before{content:"";position:absolute;left:21px;top:22px;bottom:22px;width:2px;background:linear-gradient(180deg,#ffd66b,rgba(61,160,255,.5));opacity:.55}
+.hw-steps li{position:relative;display:flex;align-items:center;gap:14px;padding:11px 14px 11px 11px;border-radius:18px;border:1px solid rgba(70,130,255,.3);background:linear-gradient(135deg,rgba(14,24,74,.75),rgba(6,10,36,.8))}
+.hw-n{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;font-weight:900;font-size:15px;color:#1a1100;background:linear-gradient(180deg,#ffe58f,#f0a500);box-shadow:0 0 16px rgba(255,194,26,.55)}
+.hw-steps li div{flex:1;min-width:0;line-height:1.35}.hw-steps li b{display:block;font-size:16px;color:#fff}.hw-steps li small{display:block;font-size:13.5px;color:#b7c0e6}
+.hw-ic{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:12px;color:var(--cy);border:1px solid rgba(61,160,255,.45);background:rgba(61,160,255,.1)}
+.hw-pool{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 14px;padding:12px 16px;border-radius:16px;border:1.5px solid rgba(255,214,107,.7);background:linear-gradient(180deg,rgba(6,10,36,.95),rgba(14,26,72,.9));box-shadow:0 0 22px rgba(245,197,66,.22),inset 0 0 18px rgba(61,160,255,.14)}
+.hw-pool span{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#cfe0ff}
+.hw-pool b{font-size:clamp(22px,6.4vw,32px);font-weight:900;color:#fff}.hw-pool em{font-style:italic;color:#ffd66b}
+.hw-split{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hw-split div{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 8px;border-radius:16px;text-align:center}
+.hw-split b{font-size:clamp(26px,8vw,36px);font-weight:900;line-height:1}.hw-split span{font-size:12.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase}
+.hw-split .gold{border:1.5px solid rgba(255,214,107,.7);background:linear-gradient(180deg,rgba(255,194,26,.18),rgba(255,194,26,.05))}.hw-split .gold b{color:#ffd66b}.hw-split .gold span{color:#ffe9a6}
+.hw-split .blue{border:1.5px solid rgba(61,160,255,.65);background:linear-gradient(180deg,rgba(61,160,255,.18),rgba(61,160,255,.05))}.hw-split .blue b{color:#7cc0ff}.hw-split .blue span{color:#cfe6ff}
+.hw-note{margin:12px 0 8px;text-align:center;font-size:14px;color:#dfe3ee}
+.hw-score{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:0 0 16px;padding:9px 12px;border-radius:999px;border:1px dashed rgba(255,214,107,.5);background:rgba(255,194,26,.06);text-align:center;font-size:13.5px;font-weight:600;color:#fff}
+.hw-score span{padding:2px 9px;border-radius:999px;font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#1a1100;background:linear-gradient(90deg,#ffe28a,#ffc21a)}
+.v2-how .v2-cta{max-width:none;flex-direction:row;flex-wrap:wrap}.v2-how .v2-cta .v2-btn{flex:1 1 220px;justify-content:center}
+
+/* ── Héros plus compact, premium et moderne (couronne sans fond noir, tailles réduites) ── */
+.v2-hero{min-height:470px;padding:22px 22px 0;border-radius:26px;border-color:rgba(255,214,107,.34);box-shadow:0 0 0 1px rgba(122,60,255,.22),0 26px 70px -30px rgba(122,60,255,.55),inset 0 1px 0 rgba(255,255,255,.1),inset 0 0 70px rgba(29,107,255,.1)}
+.v2-hero h1{font-size:clamp(32px,5vw,58px);letter-spacing:-1.2px;margin-bottom:12px}
+.v2-hero p{font-size:clamp(14px,1.5vw,17px);margin-bottom:18px}
+.v2-txt{padding:38px 0 26px}
+.v2-btn{min-height:50px;font-size:15.5px;padding:0 18px;box-shadow:none}.v2-btn i{font-size:22px}
+.v2-btn.gold{box-shadow:0 8px 26px rgba(255,194,26,.4),inset 0 2px 0 rgba(255,255,255,.55)}
+.v2-btn.ghost{background:linear-gradient(180deg,rgba(14,18,60,.8),rgba(8,10,40,.8));border-width:1px;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.v2-cta{gap:10px;max-width:400px}
+.v2-art{min-height:370px}
+.v2-crownbox{top:4%;width:min(330px,74%)}
+.v2-crown{mix-blend-mode:normal;filter:drop-shadow(0 0 16px rgba(255,194,26,.6)) drop-shadow(0 0 40px rgba(255,150,0,.32))}
+.v2-playdot{width:21%}
+.v2-pod{bottom:30px;height:96px;width:100%}
+.v2-pod i:nth-child(1){height:50px;box-shadow:0 -2px 0 rgba(255,214,107,.9),0 0 36px rgba(255,194,26,.35)}
+.v2-pod i:nth-child(2){bottom:16px;height:40px;box-shadow:0 -2px 0 rgba(255,226,138,.9),0 0 24px rgba(122,60,255,.55)}
+.v2-pod i:nth-child(3){bottom:31px;height:30px;box-shadow:0 0 28px rgba(255,194,26,.6)}
+.v2-tile{width:clamp(44px,6vw,66px);border-radius:26%;box-shadow:0 12px 28px rgba(0,0,0,.55),0 0 22px var(--g)}
+.v2-tile svg{width:62%;height:62%}.v2-tile.cl{width:clamp(34px,4.6vw,48px)}
+.v2-king{padding:5px 12px 5px 7px;background:rgba(6,8,30,.7);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+@media(max-width:900px){
+ .v2-hero{padding:14px 14px 0;border-radius:22px;min-height:0}
+ .v2-txt{padding:46px 0 2px}
+ .v2-hero h1{font-size:clamp(29px,9vw,40px);margin-bottom:10px}
+ .v2-hero p{font-size:14px;line-height:1.45;margin-bottom:14px}
+ .v2-btn{min-height:46px;font-size:15px}.v2-cta{max-width:none;gap:9px}
+ .v2-art{min-height:250px;margin-top:4px}
+ .v2-crownbox{width:min(210px,58%);top:2%}
+ .v2-tile{width:clamp(38px,11vw,48px)}.v2-tile.tk{left:7%;top:30%}.v2-tile.yt{right:7%;top:22%}.v2-tile.cl{left:15%;top:62%;width:clamp(30px,8.5vw,38px)}
+ .v2-pod{bottom:26px;height:72px}.v2-pod i:nth-child(1){height:38px}.v2-pod i:nth-child(2){bottom:12px;height:30px}.v2-pod i:nth-child(3){bottom:23px;height:22px}
+ .v2-king small{font-size:9px}.v2-king b{font-size:13px}
+}
 `;
