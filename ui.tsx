@@ -5,6 +5,8 @@ import { supabase } from "@/lib/supabase";
 import { usePathname, useRouter } from "next/navigation";
 import type { Creator, Video } from "@/lib/catalog";
 
+const WA_HELP = "https://wa.me/22360872045?text=" + encodeURIComponent("Bonjour, j'ai besoin d'aide sur TUBETOP.");
+
 export const LISTING_LABEL: Record<string, string> = {
   referenced: "Référencé par TUBETOP", claimed: "Profil revendiqué", verified: "Vérifié par TUBETOP",
 };
@@ -399,7 +401,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <PartnersMarquee />
     <main className="tt-main">{children}
       <p className="tt-foot">Contenus référencés depuis les interfaces officielles de YouTube et TikTok, avec leurs lecteurs officiels. Chaque contenu appartient à son créateur ; un référencement n’est pas un partenariat. Les abonnés affichés sont ceux de la plateforme d’origine.</p>
-      <p className="tt-foot"><a href="/confidentialite/">Politique de confidentialité</a> · <a href="/conditions/">Conditions d’utilisation</a> · <a href="/lancer-un-defi/">Lancer un défi</a> · <a href="/sponsoriser/">Sponsoriser</a></p>
+      <p className="tt-foot"><a href="/confidentialite/">Politique de confidentialité</a> · <a href="/conditions/">Conditions d’utilisation</a> · <a href="/lancer-un-defi/">Lancer un défi</a> · <a href="/sponsoriser/">Sponsoriser</a> · <a href={WA_HELP} target="_blank" rel="noopener noreferrer">Aide WhatsApp</a></p>
+      <a href={WA_HELP} target="_blank" rel="noopener noreferrer" aria-label="Aide sur WhatsApp" style={{ position: "fixed", right: 14, bottom: "calc(14px + env(safe-area-inset-bottom, 0px))", zIndex: 50, background: "#25d366", color: "#062b14", fontWeight: 800, fontSize: 14, padding: "11px 16px", borderRadius: 999, textDecoration: "none", boxShadow: "0 6px 20px rgba(0,0,0,.45)" }}>Aide WhatsApp</a>
     </main>
     <BottomNav />
   </div>;

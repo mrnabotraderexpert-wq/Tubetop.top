@@ -8,6 +8,7 @@ import { Shell, Avatar, fmt, LaunchCta, AdSlot } from "@/components/ui";
 type Row = Record<string, any>;
 const ERR: Record<string, string> = {
   challenge_closed: "Ce challenge n’est pas ouvert en ce moment.",
+  video_too_old: "Cette vidéo est trop ancienne : publiez une vidéo récente pour participer.",
   bad_video: "Choisissez l’une de vos vidéos TikTok.",
   already_joined: "Vous participez déjà à ce challenge.",
   video_used: "Cette vidéo participe déjà à un challenge.",
@@ -63,7 +64,7 @@ function Inner() {
     const { data: e } = await supabase.from("challenge_entries").select("status").eq("challenge_id", c.id).eq("user_id", u).maybeSingle(); setMine(e as Row | null);
     const { data: g } = await supabase.from("challenge_payouts").select("rank,amount,status").eq("challenge_id", c.id).eq("user_id", u); setGains((g ?? []) as Row[]);
     const { data: cr } = await supabase.from("creator_profiles").select("id").eq("user_id", u).maybeSingle();
-    if (cr) { const { data: v } = await supabase.from("videos").select("id,title,thumbnail_url,platform").eq("creator_id", cr.id).eq("status", "active").order("created_at", { ascending: false }); setVids((v ?? []) as Row[]);
+    if (cr) { const { data: v } = await supabase.from("videos").select("id,title,thumbnail_url,platform,published_at").eq("creator_id", cr.id).eq("status", "active").order("created_at", { ascending: false }); setVids((v ?? []) as Row[]);
       const ids = (v ?? []).filter((x: Row) => x.platform === "tiktok").map((x: Row) => x.id);
       if (ids.length) { const { data: st } = await supabase.rpc("tubetop_tiktok_video_stats", { p_video_ids: ids }); setTts(Object.fromEntries((st ?? []).map((s: Row) => [s.video_id, s]))); }
     }
@@ -72,6 +73,9 @@ function Inner() {
 
   // Changement de défi : ne pas garder le paiement ni le statut du précédent
   useEffect(() => { setMine(null); setPayUrl(""); setVid(""); setMsg(""); setConsent(false); setGains([]); }, [c?.id]);
+
+  // Seules les vidéos publiées au plus 10 jours avant le début du challenge peuvent participer
+  function recent(v: Row) { return !c || (!!v.published_at && new Date(v.published_at).getTime() >= new Date(c.starts_at).getTime() - 10 * 864e5); }
 
   async function fnError(error: any): Promise<string> {
     try { const j = await error.context.json(); return explain(String(j.error ?? error.message)); } catch { return explain(String(error?.message ?? error)); }
@@ -141,10 +145,10 @@ function Inner() {
             : vids.length === 0 ? <><p className="tt-msg" style={{ margin: 0 }}>Ajoutez d’abord une vidéo dans votre espace créateur.</p><Link className="tt-btn" href="/dashboard/contenus">Mes contenus</Link></>
             : <>
               {mine && mine.status === "pending" && <span className="tt-st pending">En attente de la confirmation du paiement</span>}
-              {vids.filter((v) => tts[v.id]).length === 0
+              {vids.filter((v) => tts[v.id] && recent(v)).length === 0
                 ? <><p className="tt-msg" style={{ margin: 0 }}>Aucune vidéo TikTok avec statistiques. Dans « Mes contenus », ajoutez le lien de votre vidéo TikTok (sans connexion TikTok nécessaire) ou connectez TikTok.</p><Link className="tt-btn" href="/dashboard/contenus">Mes contenus</Link></>
                 : <div className="tt-pick" role="radiogroup" aria-label="Choisir ma vidéo">
-                    {vids.filter((v) => tts[v.id]).map((v) => {
+                    {vids.filter((v) => tts[v.id] && recent(v)).map((v) => {
                       const s = tts[v.id];
                       return (
                         <button type="button" key={v.id} role="radio" aria-checked={vid === v.id} className={"tt-pick-it" + (vid === v.id ? " on" : "")} onClick={() => setVid(v.id)}>
