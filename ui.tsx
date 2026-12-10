@@ -394,6 +394,27 @@ export function PartnersMarquee() {
   );
 }
 
+// Actualisation automatique des statistiques : à chaque visite (au plus une fois toutes les 10 min par navigateur, puis toutes les 10 min
+// tant que le site reste ouvert), le site demande aux fonctions TikTok d'actualiser quelques participants dont les chiffres sont périmés.
+// Aucune dépendance à la tâche planifiée : les chiffres restent à jour tant que le site reçoit des visites.
+function AutoStats() {
+  useEffect(() => {
+    const KEY = "tt-auto-stats", GAP = 10 * 60000;
+    const run = async () => {
+      if (document.visibilityState === "hidden") return;
+      try { if (Date.now() - Number(localStorage.getItem(KEY) ?? 0) < GAP) return; localStorage.setItem(KEY, String(Date.now())); } catch { /* stockage indisponible : on continue */ }
+      await Promise.allSettled([
+        supabase.functions.invoke("tiktok-sync", { body: { action: "touch" } }),
+        supabase.functions.invoke("tiktok-link-stats", { body: { action: "touch" } }),
+      ]);
+    };
+    const first = setTimeout(run, 4000);
+    const t = setInterval(run, GAP);
+    return () => { clearTimeout(first); clearInterval(t); };
+  }, []);
+  return null;
+}
+
 export function Shell({ children }: { children: React.ReactNode }) {
   return <div className="tt"><TubeStyle /><HoloPointer />
     <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true"><defs><linearGradient id="ttgold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff1b0" /><stop offset=".45" stopColor="#f5c542" /><stop offset="1" stopColor="#c98a0a" /></linearGradient></defs></svg>
@@ -405,6 +426,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <a href={WA_HELP} target="_blank" rel="noopener noreferrer" aria-label="Assistance TUBETOP sur WhatsApp" className="tt-wa">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/wa-assistance.png" alt="TUBETOP Assistance WhatsApp 24/7" width={76} height={76} /></a>
     </main>
     <BottomNav />
+    <AutoStats />
   </div>;
 }
 

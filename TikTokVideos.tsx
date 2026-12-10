@@ -18,7 +18,7 @@ export default function TikTokVideos({ creator, onAdded }: { creator?: { id: str
     if (error || !data?.videos) {
       let code = ""; try { code = (await (error as any).context.json()).error; } catch { /* ignore */ }
       const nc = code === "tiktok_not_connected" || code === "tiktok_reconnect"; setNotConn(nc);
-      return setMsg(nc ? "Autorisez TUBETOP à lire vos vidéos et leurs statistiques TikTok pour participer au challenge." : "Synchronisation impossible pour le moment.");
+      return setMsg(nc ? "Autorisez TUBETOP à lire vos vidéos et leurs statistiques TikTok pour participer au challenge." : "Synchronisation impossible pour le moment" + (code ? " (" + code + ")." : "."));
     }
     setNotConn(false); setList(data.videos);
   }
@@ -42,7 +42,7 @@ export default function TikTokVideos({ creator, onAdded }: { creator?: { id: str
     await supabase.functions.invoke("tiktok-sync", { body: { action: "disconnect" } });
     setList([]); setNotConn(true); setMsg("Accès TikTok retiré.");
   }
-  useEffect(() => { sync(); }, []);
+  useEffect(() => { sync(); const t = setInterval(() => { if (document.visibilityState === "visible") sync(); }, 300000); return () => clearInterval(t); }, []);
   return (
     <div className="tt-box">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>

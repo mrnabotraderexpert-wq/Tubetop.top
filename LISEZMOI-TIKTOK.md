@@ -34,3 +34,12 @@ Vérifier que /confidentialite/, /conditions/ et /auth/tiktok/ répondent après
 
 ## 6. Mali uniquement
 Toutes les notions de pays ont été retirées de l'interface (accueil, profils, couronnes, sponsors, administration, imports). Les profils créateurs sont enregistrés en interne avec le code « ML » pour que les règles de la base de données (couronnes, challenges) continuent de fonctionner. Les imports YouTube/TikTok de l'administration ciblent le Mali uniquement ; l'import massif multi-pays est supprimé.
+
+
+## 7. Actualisation automatique des statistiques (à vérifier si elle ne marche pas)
+1. Redéployer les fonctions avec le fichier `supabase/config.toml` (jeton de connexion non exigé pour les appels automatiques) :
+   `supabase functions deploy tiktok-sync tiktok-link-stats`. Sans CLI : Supabase > Edge Functions > la fonction > Details > désactiver « Verify JWT », pour `tiktok-sync` et `tiktok-link-stats`.
+2. SQL Editor : exécuter `supabase/migrations/stats_cron_liens_tiktok.sql` (tâche automatique des vidéos ajoutées par lien, qui n'existait pas).
+3. Contrôler avec `supabase/diagnostic_stats.sql` (réponses 200 attendues, statistiques récentes).
+4. **Actualisation par les visites (filet de sécurité)** : le site demande lui-même, toutes les 10 min par navigateur ouvert, d'actualiser quelques participants périmés (action « touch » des deux fonctions, sans secret, bornée à 3 comptes TikTok et 5 vidéos par lien par appel). Il faut donc **redéployer `tiktok-sync` et `tiktok-link-stats`** pour que cela fonctionne, même si la tâche planifiée est en panne. L'espace créateur relit aussi ses propres vidéos TikTok à l'ouverture (au plus toutes les 15 min), et « Mes vidéos TikTok » se resynchronise toutes les 5 min.
+5. Seuls les participants validés (couronne de la semaine, défis actifs) sont actualisés, toutes les 30 minutes.

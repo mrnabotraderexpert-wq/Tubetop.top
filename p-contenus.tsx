@@ -135,13 +135,30 @@ export default function MesContenus() {
     if (!error && data?.ok) return { ok: true, views: Number(data.views ?? 0), likes: Number(data.likes ?? 0), shares: Number(data.shares ?? 0), msg: "" };
     let code = data?.error as string | undefined;
     if (!code) { try { code = (await (error as any).context.json()).error; } catch { /* inconnu */ } }
-    return { ok: false, views: 0, likes: 0, shares: 0, msg: LS[code ?? ""] ?? "lecture impossible pour le moment." };
+    return { ok: false, views: 0, likes: 0, shares: 0, msg: LS[code ?? ""] ?? ("lecture impossible pour le moment" + (code ? " (" + code + ")." : ".")) };
   }
   async function refreshStats(v: V) {
     setMsg("Lecture des statistiques TikTok…");
     const r = await linkStats(v.id);
     setMsg(r.ok ? `Statistiques actualisées : ${fmt(r.views)} vues, ${fmt(r.likes)} j’aime, ${fmt(r.shares)} partages.` : `Statistiques non lues : ${r.msg}`);
   }
+  // Actualisation automatique : à l'ouverture de l'espace, les vidéos TikTok dont les chiffres datent de plus de 15 min sont relues une par une
+  useEffect(() => {
+    const tk = vids.filter((v) => v.platform === "tiktok" && v.status === "active").slice(0, 10);
+    if (!tk.length) return;
+    let stop = false;
+    (async () => {
+      for (const v of tk) {
+        if (stop) return;
+        const k = "tt-vs-" + v.id;
+        try { if (Date.now() - Number(localStorage.getItem(k) ?? 0) < 15 * 60000) continue; localStorage.setItem(k, String(Date.now())); } catch { /* stockage indisponible */ }
+        await linkStats(v.id);
+        await new Promise((r) => setTimeout(r, 700));
+      }
+    })();
+    return () => { stop = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vids.map((v) => v.id).join(",")]);
   async function setCrownCat(v: string) {
     if (!cr) return;
     const { error } = await supabase.from("creator_profiles").update({ crown_category: v || null }).eq("id", cr.id);
