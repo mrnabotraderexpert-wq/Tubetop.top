@@ -50,7 +50,7 @@ export default function AdminDemandes() {
       </div>
       <div className="tt-box"><b>Demandes de sponsoring ({spons.length})</b>
         {spons.map((r) => <div key={r.id} style={{ margin: "10px 0" }}>
-          {ref("SP", r.id)} · {r.name} · {fmt(Number(r.amount))} FCFA · {r.challenge_id ? "ajouté à une cagnotte" : "général"} · {names[r.user_id] ?? ""} · <a href={r.link_url} target="_blank" rel="noopener noreferrer">lien</a>
+          {ref("SP", r.id)} · {r.name} · {fmt(Number(r.amount))} FCFA · {r.challenge_id ? "ajouté à une cagnotte" : "général"} · {names[r.user_id] ?? ""} {r.link_url ? <> · <a href={r.link_url} target="_blank" rel="noopener noreferrer">lien</a></> : null}
           <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
             <button className="tt-btn red" onClick={() => run("tubetop_review_sponsor", { p_id: r.id, p_approve: true }, "Sponsor affiché 7 jours.")}>Paiement reçu — afficher</button>
             <button className="tt-btn" onClick={() => run("tubetop_review_sponsor", { p_id: r.id, p_approve: false }, "Demande refusée.")}>Refuser</button>

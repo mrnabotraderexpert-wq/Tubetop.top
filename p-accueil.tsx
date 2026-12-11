@@ -285,7 +285,7 @@ function HomeInner() {
         <CrownDuo crowns={shown as any} />
         {shownSponsors.length > 0 && <div className="sp-band">
           <span className="sp-lbl">Présenté par</span>
-          <div className="sp-row">{shownSponsors.map((p) => <a key={p.id} href={p.link_url} target="_blank" rel="sponsored noopener noreferrer" aria-label={`${p.name} (sponsor)`}><img src={p.logo_url} alt={p.name} loading="lazy" /></a>)}</div>
+          <div className="sp-row">{shownSponsors.map((p) => { const inner = p.logo_url ? <img src={p.logo_url} alt={p.name} loading="lazy" /> : <b>{p.name}</b>; return p.link_url ? <a key={p.id} href={p.link_url} target="_blank" rel="sponsored noopener noreferrer" aria-label={`${p.name} (sponsor)`}>{inner}</a> : <span key={p.id} aria-label={`${p.name} (sponsor)`}>{inner}</span>; })}</div>
         </div>}
         {shown.length === 0 && <div className="tt-box"><p style={{ margin: 0 }}>Le trône est libre cette semaine ! Aucun Roi ni Reine pour le moment. Participez depuis l’Espace créateur : le créateur qui a le meilleur score TikTok remporte la couronne.</p>
           <p style={{ margin: "10px 0 0" }}><Link className="tt-btn red" href="/dashboard/contenus">Participer</Link></p></div>}

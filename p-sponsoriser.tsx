@@ -6,7 +6,7 @@ import { Shell, fmt, ImageUpload } from "@/components/ui";
 type Row = Record<string, any>;
 const ERR: Record<string, string> = {
   login_required: "Connectez-vous d’abord.", bad_name: "Le nom doit faire entre 2 et 80 caractères.",
-  bad_url: "Le logo et le lien doivent commencer par https://.", amount_too_low: "Montant inférieur au minimum.", amount_too_high: "Montant trop élevé.",
+  bad_url: "Le lien du site doit commencer par https://.", amount_too_low: "Montant inférieur au minimum.", amount_too_high: "Montant trop élevé.",
   bad_challenge: "Ce défi n’est plus ouvert.", too_many_pending: "Vous avez déjà 3 demandes en attente.",
   maya_bad_response: "Le service de paiement ne répond pas correctement. Réessayez dans un instant.", maya_not_configured: "Le paiement automatique n’est pas encore ouvert. Réessayez plus tard.", request_closed: "Cette demande est clôturée.",
 };
@@ -41,7 +41,7 @@ export default function Sponsoriser() {
 
   async function submit() {
     setBusy(true); setMsg("");
-    const { data, error } = await supabase.rpc("tubetop_submit_sponsor", { p_name: name, p_logo: logo, p_link: link, p_amount: Number(amount), p_challenge: ch || null });
+    const { data, error } = await supabase.rpc("tubetop_submit_sponsor", { p_name: name, p_logo: logo || null, p_link: link.trim() || null, p_amount: Number(amount), p_challenge: ch || null });
     if (error) { setBusy(false); return setMsg(ERR[error.message] ?? "Demande impossible pour le moment."); }
     setName(""); setLogo(""); setLink(""); setAmount(""); load();
     await payRequest((data as Row).id);
@@ -61,13 +61,12 @@ export default function Sponsoriser() {
     <Shell>
       <h2>Devenir sponsor</h2>
       <div className="tt-box"><small style={{ color: "var(--mut)" }}>
-        Tout le monde peut sponsoriser : vous choisissez votre montant (minimum {fmt(min)} FCFA). Votre logo et votre lien apparaissent dans l’espace sponsors du site pendant 7 jours après confirmation automatique du paiement. Si vous choisissez un défi, votre montant s’ajoute à sa cagnotte.
+        Tout le monde peut sponsoriser : vous choisissez votre montant (minimum {fmt(min)} FCFA). Votre logo et votre lien (facultatifs ; sans logo, votre nom s’affiche) apparaissent dans l’espace sponsors du site pendant 7 jours après confirmation automatique du paiement. Si vous choisissez un défi, votre montant s’ajoute à sa cagnotte.
       </small></div>
         <div className="tt-box"><div className="tt-form">
           <input placeholder="Nom du sponsor" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
-          <ImageUpload bucket="tubetop-sponsors" value={logo} onChange={setLogo} label="Envoyer mon logo" />
-          <input placeholder="… ou adresse du logo (https://…)" maxLength={500} value={logo} onChange={(e) => setLogo(e.target.value)} />
-          <input placeholder="Lien du site (https://…)" maxLength={500} value={link} onChange={(e) => setLink(e.target.value)} />
+          <ImageUpload bucket="tubetop-sponsors" value={logo} onChange={setLogo} label="Envoyer mon logo (facultatif)" />
+          <input placeholder="Lien du site (facultatif, https://…)" maxLength={500} value={link} onChange={(e) => setLink(e.target.value)} />
           <label style={{ fontSize: 12, color: "var(--mut)" }}>Montant en FCFA (minimum {fmt(min)})<input type="number" min={min} value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
           <select value={ch} onChange={(e) => setCh(e.target.value)}><option value="">Sponsoring général du site</option>{chs.map((c) => <option key={c.id} value={c.id}>Ajouter à la cagnotte : {c.title}</option>)}</select>
           <button className="tt-btn red" disabled={busy} onClick={submit}>{busy ? "Redirection…" : "Payer et devenir sponsor"}</button>

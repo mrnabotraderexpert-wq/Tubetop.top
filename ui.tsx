@@ -364,7 +364,7 @@ function HoloPointer() {
 }
 
 /* Bandeau défilant des partenaires (sponsors actifs de crown_sponsors ; masqué s'il n'y en a aucun) */
-type Partner = { id: string; name: string; logo_url: string | null; link_url: string };
+type Partner = { id: string; name: string; logo_url: string | null; link_url: string | null };
 export function PartnersMarquee() {
   const [list, setList] = useState<Partner[]>([]);
   useEffect(() => {
@@ -375,12 +375,13 @@ export function PartnersMarquee() {
   const reps = Math.max(1, Math.ceil(8 / list.length));
   const set = Array.from({ length: reps }, () => list).flat();
   const dur = Math.max(20, set.length * 4);
-  const items = (hidden: boolean) => set.map((p, i) => (
-    <a key={(hidden ? "b" : "a") + i} className="tt-pm-i" href={p.link_url} target="_blank" rel="sponsored noopener noreferrer"
-      aria-label={hidden ? undefined : `${p.name} (partenaire)`} tabIndex={hidden ? -1 : undefined}>
-      {p.logo_url ? <img src={p.logo_url} alt={hidden ? "" : p.name} loading="lazy" /> : <b>{p.name}</b>}
-    </a>
-  ));
+  const items = (hidden: boolean) => set.map((p, i) => {
+    const inner = p.logo_url ? <img src={p.logo_url} alt={hidden ? "" : p.name} loading="lazy" /> : <b>{p.name}</b>;
+    return p.link_url
+      ? <a key={(hidden ? "b" : "a") + i} className="tt-pm-i" href={p.link_url} target="_blank" rel="sponsored noopener noreferrer"
+          aria-label={hidden ? undefined : `${p.name} (partenaire)`} tabIndex={hidden ? -1 : undefined}>{inner}</a>
+      : <span key={(hidden ? "b" : "a") + i} className="tt-pm-i" aria-label={hidden ? undefined : `${p.name} (partenaire)`}>{inner}</span>;
+  });
   return (
     <section className="tt-pm" aria-label="Nos partenaires">
       <span className="tt-pm-lbl">Partenaires</span>

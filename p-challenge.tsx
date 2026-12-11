@@ -6,6 +6,27 @@ import { supabase } from "@/lib/supabase";
 import { Shell, Avatar, fmt, LaunchCta, AdSlot } from "@/components/ui";
 
 type Row = Record<string, any>;
+
+/* Partage du challenge : feuille de partage du téléphone, sinon copie du lien ; bouton WhatsApp direct */
+function ShareChallenge({ id, title }: { id: string; title: string }) {
+  const [note, setNote] = useState("");
+  const url = `https://tubetop.top/challenge/?id=${id}`;
+  const text = `${title} sur TUBETOP : participe et tente de gagner la cagnotte !`;
+  async function share() {
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") { await navigator.share({ title, text, url }); return; }
+      await navigator.clipboard.writeText(url); setNote("Lien copié.");
+    } catch { /* partage annulé */ }
+  }
+  const wa = "https://wa.me/?text=" + encodeURIComponent(`${text}\n${url}`);
+  return (
+    <div className="ch-share">
+      <button type="button" className="tt-btn" onClick={share}>Partager</button>
+      <a className="tt-btn" href={wa} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+      {note && <small>{note}</small>}
+    </div>
+  );
+}
 const ERR: Record<string, string> = {
   challenge_closed: "Ce challenge n’est pas ouvert en ce moment.",
   video_too_old: "Cette vidéo est trop ancienne : publiez une vidéo récente pour participer.",
@@ -150,6 +171,7 @@ function Inner() {
     <Shell>
       <style>{`.ch-hero{border-radius:26px!important;background:radial-gradient(420px 260px at 90% 0,rgba(255,194,26,.2),transparent 70%),linear-gradient(170deg,rgba(40,28,100,.85),rgba(7,9,32,.96))!important;border:1px solid rgba(255,214,107,.5)!important}
 .ch-hero h1{font-size:clamp(26px,4vw,40px)!important;letter-spacing:-.5px;line-height:1.1}.ch-tag{background:linear-gradient(90deg,#ffe28a,#ffc21a)!important;color:#1a1100!important}
+.ch-share{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}.ch-share small{color:#cfe0ff}
 .ch-img{max-height:320px!important;border-radius:20px!important;box-shadow:0 18px 40px -18px #000}
 .ch-cd div{min-width:68px!important;background:linear-gradient(180deg,rgba(255,194,26,.16),rgba(122,60,255,.14))!important;border-color:rgba(255,214,107,.45)!important}.ch-cd b{color:#ffe28a;font-size:28px!important}
 .cg{position:relative;margin:14px 0;padding:clamp(14px,3vw,24px);border-radius:28px;text-align:center;overflow:hidden;border:1px solid rgba(61,160,255,.5);background:radial-gradient(520px 240px at 50% -8%,rgba(245,197,66,.2),transparent 70%),radial-gradient(420px 300px at 100% 100%,rgba(122,60,255,.28),transparent 70%),radial-gradient(380px 260px at 0 100%,rgba(29,107,255,.25),transparent 70%),linear-gradient(170deg,#0b1a4a,#050c26 72%);box-shadow:0 0 0 1px rgba(61,160,255,.22),0 0 42px rgba(29,107,255,.3),inset 0 0 60px rgba(29,107,255,.12)}
@@ -199,6 +221,7 @@ function Inner() {
         <h1 style={{ margin: "8px 0", fontSize: 26 }}>{c.title}</h1>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {c.image_url && <img className="ch-img" src={c.image_url} alt="" loading="lazy" />}
+        <ShareChallenge id={c.id} title={c.title} />
         {c.description && <p style={{ color: "#dfe3ee", whiteSpace: "pre-line" }}>{c.description}</p>}
         {c.video_url && <ChallengeVideo url={c.video_url} />}
         {(c.sponsor_logo_url || c.sponsor_name) && <div className="ch-sp"><span>OFFERT PAR</span>{/* eslint-disable-next-line @next/next/no-img-element */}{c.sponsor_logo_url && <img src={c.sponsor_logo_url} alt={c.sponsor_name ?? "Sponsor"} loading="lazy" />}{c.sponsor_name && <b>{c.sponsor_name}</b>}</div>}

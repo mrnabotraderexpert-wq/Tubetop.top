@@ -58,8 +58,8 @@ export default function AdminCouronnes() {
   }
   async function addSponsor() {
     if (sn.trim().length < 2) return setMsg("Nom du sponsor : 2 caractères minimum.");
-    if (!sl.startsWith("https://") || !su.startsWith("https://")) return setMsg("L’adresse du logo et le lien doivent commencer par https://");
-    const { error } = await supabase.from("crown_sponsors").insert({ name: sn.trim(), logo_url: sl.trim(), link_url: su.trim(), starts_on: sd || null, ends_on: se || null });
+    if (su.trim() && !su.trim().startsWith("https://")) return setMsg("Le lien du site doit commencer par https://");
+    const { error } = await supabase.from("crown_sponsors").insert({ name: sn.trim(), logo_url: sl.trim() || null, link_url: su.trim() || null, starts_on: sd || null, ends_on: se || null });
     if (error) return setMsg(error.message);
     setSn(""); setSl(""); setSu(""); setSd(""); setSe(""); setMsg("Sponsor ajouté."); load();
   }
@@ -133,9 +133,8 @@ export default function AdminCouronnes() {
       <div className="tt-box"><div className="tt-form">
         <b>Sponsors du panneau Roi et Reine</b>
         <input placeholder="Nom du sponsor" maxLength={80} value={sn} onChange={(e) => setSn(e.target.value)} />
-        <ImageUpload bucket="tubetop-sponsors" value={sl} onChange={setSl} label="Envoyer le logo du sponsor" />
-        <input placeholder="… ou adresse du logo (https://…)" value={sl} onChange={(e) => setSl(e.target.value)} />
-        <input placeholder="Lien du site (https://…)" value={su} onChange={(e) => setSu(e.target.value)} />
+        <ImageUpload bucket="tubetop-sponsors" value={sl} onChange={setSl} label="Envoyer le logo du sponsor (facultatif)" />
+        <input placeholder="Lien du site (facultatif, https://…)" value={su} onChange={(e) => setSu(e.target.value)} />
         <label style={{ fontSize: 12, color: "var(--mut)" }}>Début (facultatif)<input type="date" value={sd} onChange={(e) => setSd(e.target.value)} /></label>
         <label style={{ fontSize: 12, color: "var(--mut)" }}>Fin (facultatif)<input type="date" value={se} onChange={(e) => setSe(e.target.value)} /></label>
         <button className="tt-btn red" onClick={addSponsor}>Ajouter le sponsor</button>
@@ -143,7 +142,7 @@ export default function AdminCouronnes() {
       </div></div>
       {sps.map((p) => { const today = new Date().toISOString().slice(0, 10); const live = p.is_active && (!p.starts_on || p.starts_on <= today) && (!p.ends_on || p.ends_on >= today);
         return <div className="tt-box" key={p.id} style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-          <span style={{ background: "#fff", borderRadius: 8, padding: "6px 10px", display: "inline-flex" }}><img src={p.logo_url} alt={p.name} style={{ height: 28, width: "auto", maxWidth: 100, objectFit: "contain" }} /></span>
+          <span style={{ background: "#fff", borderRadius: 8, padding: "6px 10px", display: "inline-flex" }}>{p.logo_url ? <img src={p.logo_url} alt={p.name} style={{ height: 28, width: "auto", maxWidth: 100, objectFit: "contain" }} /> : <b style={{ color: "#0a0f2c" }}>{p.name}</b>}</span>
           <div style={{ flex: 1, minWidth: 160 }}><b>{p.name}</b>
             <div style={{ color: "var(--mut)", fontSize: 12, wordBreak: "break-all" }}>{p.starts_on ? ` · du ${p.starts_on}` : ""}{p.ends_on ? ` · au ${p.ends_on}` : ""}</div></div>
           <span className={"tt-st " + (live ? "approved" : "pending")}>{live ? "En ligne" : p.is_active ? "Hors dates" : "Désactivé"}</span>
