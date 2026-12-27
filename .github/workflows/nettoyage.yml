@@ -1,0 +1,17 @@
+name: Nettoyage
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          unzip -o tubetop-paiement.zip
+          git ls-files | grep -vE '^(\.github/|(\.gitignore|CNAME|next\.config\.mjs|tsconfig\.json|package\.json|setup\.mjs|layout\.tsx|studio\.tsx|style\.css)$)' | xargs -r -d '\n' git rm -q --
+          git add CNAME layout.tsx studio.tsx style.css package.json setup.mjs next.config.mjs tsconfig.json
+          git config user.name nettoyage
+          git config user.email actions@github.com
+          git commit -m "TubeTop musique uniquement"
+          git push
