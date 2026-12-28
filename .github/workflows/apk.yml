@@ -1,0 +1,139 @@
+name: Construire APK
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Créer le projet Android
+        run: |
+          test -n "$KEYSTORE_B64" && test -n "$KEYSTORE_PASSWORD" || { echo "Ajoutez les deux secrets"; exit 1; }
+          mkdir -p droid/app/src/main/java/top/tubetop/app droid/app/src/main/res/drawable
+          cp icon-512.png droid/app/src/main/res/drawable/ic.png
+          echo "$KEYSTORE_B64" | base64 -d > droid/cle.p12
+          cat > droid/settings.gradle <<'FIN'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          include ':app'
+          FIN
+          cat > droid/app/build.gradle <<'FIN'
+          plugins { id 'com.android.application' version '8.5.2' }
+          android {
+            namespace 'top.tubetop.app'
+            compileSdk 34
+            defaultConfig {
+              applicationId 'top.tubetop.app'
+              minSdk 24
+              targetSdk 34
+              versionCode Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER'))
+              versionName "1." + System.getenv('GITHUB_RUN_NUMBER')
+            }
+            signingConfigs { release {
+              storeFile file('../cle.p12')
+              storeType 'pkcs12'
+              storePassword System.getenv('KEYSTORE_PASSWORD')
+              keyAlias 'tubetop'
+              keyPassword System.getenv('KEYSTORE_PASSWORD')
+            } }
+            buildTypes { release { signingConfig signingConfigs.release } }
+          }
+          FIN
+          cat > droid/app/src/main/AndroidManifest.xml <<'FIN'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.INTERNET"/>
+            <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+            <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+            <application android:label="TubeTop" android:icon="@drawable/ic" android:theme="@android:style/Theme.Black.NoTitleBar">
+              <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          FIN
+          cat > droid/app/src/main/java/top/tubetop/app/MainActivity.java <<'FIN'
+          package top.tubetop.app;
+          import android.Manifest;
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.content.pm.PackageManager;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.webkit.*;
+
+          public class MainActivity extends Activity {
+            private WebView web;
+            private PermissionRequest micro;
+            private ValueCallback<Uri[]> fichier;
+
+            @Override protected void onCreate(Bundle state) {
+              super.onCreate(state);
+              web = new WebView(this);
+              setContentView(web);
+              web.getSettings().setJavaScriptEnabled(true);
+              web.getSettings().setDomStorageEnabled(true);
+              web.getSettings().setMediaPlaybackRequiresUserGesture(false);
+              web.setWebViewClient(new WebViewClient() {
+                @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                  Uri u = r.getUrl();
+                  if ("https".equals(u.getScheme()) && "tubetop.top".equals(u.getHost())) return false;
+                  try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception e) { }
+                  return true;
+                }
+              });
+              web.setWebChromeClient(new WebChromeClient() {
+                @Override public void onPermissionRequest(PermissionRequest r) {
+                  boolean audio = java.util.Arrays.asList(r.getResources()).contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE);
+                  if (!audio || !"tubetop.top".equals(r.getOrigin().getHost())) { r.deny(); return; }
+                  micro = r;
+                  if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) accorder();
+                  else requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, 1);
+                }
+                @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                  if (fichier != null) fichier.onReceiveValue(null);
+                  fichier = cb;
+                  try { startActivityForResult(p.createIntent(), 2); } catch (Exception e) { fichier = null; return false; }
+                  return true;
+                }
+              });
+              web.loadUrl("https://tubetop.top/");
+            }
+
+            private void accorder() {
+              if (micro != null) micro.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+              micro = null;
+            }
+            @Override public void onRequestPermissionsResult(int code, String[] p, int[] res) {
+              if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) accorder();
+              else if (micro != null) { micro.deny(); micro = null; }
+            }
+            @Override protected void onActivityResult(int code, int result, Intent data) {
+              if (code == 2 && fichier != null) {
+                fichier.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+                fichier = null;
+              }
+            }
+            @Override public void onBackPressed() {
+              if (web.canGoBack()) web.goBack(); else super.onBackPressed();
+            }
+          }
+          FIN
+      - name: Compiler
+        run: gradle -p droid :app:assembleRelease --no-daemon
+      - name: Publier la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp droid/app/build/outputs/apk/release/app-release.apk tubetop.apk
+          gh release create "app-$GITHUB_RUN_NUMBER" tubetop.apk --title "TubeTop $GITHUB_RUN_NUMBER" --latest
