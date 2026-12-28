@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -19,6 +19,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Décompresser maj.zip
+        run: |
+          [ -f maj.zip ] || { echo "Pas de maj.zip"; exit 0; }
+          tmp=$(mktemp -d)
+          unzip -q maj.zip -d "$tmp"
+          src="$tmp"
+          if [ ! -f "$src/package.json" ]; then
+            pkg=$(find "$tmp" -mindepth 2 -maxdepth 2 -name package.json | head -n 1)
+            [ -n "$pkg" ] && src=$(dirname "$pkg")
+          fi
+          [ -f "$tmp/.npmrc" ] && [ "$src" != "$tmp" ] && cp "$tmp/.npmrc" "$src/"
+          rm -rf "$src/.github" "$src/.git"
+          cp -a "$src/." .
+          rm maj.zip
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -m "Décompression de maj.zip"
+          git push
       - uses: actions/setup-node@v4
         with:
           node-version: 20
