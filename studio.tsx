@@ -95,12 +95,12 @@ export default function Studio() {
   }, [waiting, tick]);
   async function pay(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const f = Object.fromEntries(new FormData(e.currentTarget));
     setBusy(true); setMsg("");
     try {
-      await api({ action: "pay", ...f });
-      setMsg("Demande envoyée. Validez sur votre téléphone.");
+      const d = await api({ action: "pay" });
+      setMsg("Ouverture de la page de paiement…");
       setWaiting(true);
+      window.location.href = d.url;
     } catch (err: any) { setMsg(err.message); }
     setBusy(false);
   }
@@ -184,6 +184,7 @@ export default function Studio() {
       <div className="wave" aria-hidden="true">{Array.from({ length: 56 }, (_, n) => <i key={n} style={{ height: 12 + Math.abs(Math.sin(n * 0.7) * Math.cos(n * 0.23)) * 88 + "%" }} />)}</div>
       <button className={"orb" + (busy ? " busy" : "")} onClick={() => go("creer")}><span>✦</span>Créer</button>
       <h1>Votre idée devient une chanson</h1>
+      <a className="primary apk" href="https://github.com/mrnabotraderexpert-wq/Tubetop.top/releases/latest/download/tubetop.apk">⬇ Télécharger l’APK</a>
     </div>
     {recovery && email ? <form className="panel auth" onSubmit={nouveauMotDePasse}>
       <label>Nouveau mot de passe<input name="password" type="password" minLength={8} autoComplete="new-password" required /></label>
@@ -199,8 +200,7 @@ export default function Studio() {
       <form id="credits" className="panel" onSubmit={pay}>
         <p><strong>Crédits : {credits} chanson(s)</strong></p>
         {offert && <p>🎁 1 chanson offerte disponible (sans votre voix, 20 offertes par jour).</p>}
-        <div className="two"><label>Opérateur<select name="operateur"><option value="orange">Orange Money</option><option value="moov">Moov Money</option></select></label>
-          <label>Numéro<input name="numero" type="tel" required placeholder="8 chiffres" /></label></div>
+        <p>Paiement sécurisé par GeniusPay (Mobile Money ou carte).</p>
         <button className="primary wide" disabled={busy}>Payer 1 000 FCFA (3 chansons)</button>
         {waiting && <button type="button" className="ghost" onClick={wallet}>Vérifier mon paiement</button>}
       </form>
