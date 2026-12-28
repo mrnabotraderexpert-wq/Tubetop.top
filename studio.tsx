@@ -4,6 +4,8 @@ import { createClient } from "@supabase/supabase-js";
 
 // Lu avant la création du client, qui efface ensuite l'adresse.
 const lienRecuperation = typeof window !== "undefined" && window.location.hash.includes("type=recovery");
+const lienConfirmation = typeof window !== "undefined" && window.location.hash.includes("type=signup");
+const lienErreur = typeof window !== "undefined" && window.location.hash.includes("error_code=");
 const sb = createClient(
   "https://mhqxosbrcrglqygzaser.supabase.co",
   "sb_publishable_Sb0nlZpIQ9dnZ9tMyi4Y0g_qu1RaWXE"
@@ -148,6 +150,11 @@ export default function Studio() {
     return () => clearTimeout(t);
   }, [songs]);
 
+  useEffect(() => {
+    if (lienErreur) setMsg("Ce lien est invalide ou a expiré.");
+    else if (lienConfirmation) setMsg("✅ Inscription confirmée. Bienvenue sur TubeTop !");
+  }, []);
+
   async function oublie(form: HTMLFormElement) {
     const champ = form.elements.namedItem("email") as HTMLInputElement;
     if (!champ.value || !champ.checkValidity()) return setMsg("Saisissez d'abord votre e-mail.");
@@ -163,11 +170,35 @@ export default function Studio() {
     if (error) return setMsg("Impossible de changer le mot de passe. Demandez un nouveau lien.");
     setRecovery(false); setMsg("Mot de passe modifié.");
   }
+  // Traduit les erreurs de Supabase en messages clairs.
+  const erreurAuth = (error: any) => {
+    const m = String(error?.message || "");
+    if (m === "{}" || Number(error?.status) >= 500 || /sending .*email/i.test(m))
+      return `Le serveur n'a pas pu terminer la demande, probablement à cause de l'envoi de l'e-mail (code ${error?.status || "inconnu"}). Réessayez plus tard.`;
+    if (/rate limit|security purposes/i.test(m)) return "Trop d'essais. Patientez quelques minutes.";
+    if (/not confirmed/i.test(m)) return "Confirmez d'abord votre inscription avec le lien reçu par e-mail.";
+    if (/invalid login/i.test(m)) return "E-mail ou mot de passe incorrect.";
+    if (/already registered/i.test(m)) return "Cet e-mail a déjà un compte. Utilisez Connexion.";
+    if (/password/i.test(m)) return "Mot de passe refusé. Choisissez-en un plus long et plus complexe.";
+    return "Impossible pour le moment : " + m;
+  };
   async function auth(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.currentTarget)) as { email: string; password: string };
-    const { data, error } = mode === "login" ? await sb.auth.signInWithPassword(f) : await sb.auth.signUp(f);
-    setMsg(error ? error.message : data.session ? "" : "Vérifiez votre e-mail pour confirmer le compte.");
+    setBusy(true); setMsg("Patientez…");
+    try {
+      if (mode === "login") {
+        const { error } = await sb.auth.signInWithPassword(f);
+        setMsg(error ? erreurAuth(error) : "");
+      } else {
+        const { data, error } = await sb.auth.signUp({ ...f, options: { emailRedirectTo: window.location.origin + "/" } });
+        if (error) setMsg(erreurAuth(error));
+        else if (data.session) setMsg("");
+        else if (data.user?.identities?.length === 0) setMsg("Cet e-mail a peut-être déjà un compte. Utilisez Connexion ou « Mot de passe oublié ».");
+        else setMsg(`📩 Confirmez votre inscription : ouvrez l'e-mail envoyé à ${f.email} et touchez le lien. Regardez aussi les spams.`);
+      }
+    } catch (err: any) { setMsg(erreurAuth(err)); }
+    setBusy(false);
   }
   async function generate(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -233,7 +264,7 @@ export default function Studio() {
         <button type="button" key={m} className={"tab" + (mode === m ? " active" : "")} onClick={() => setMode(m)}>{l}</button>)}</div>
       <label>E-mail<input name="email" type="email" required /></label>
       <label>Mot de passe<input name="password" type="password" minLength={8} required /></label>
-      <button className="primary wide">Continuer →</button>
+      <button className="primary wide" disabled={busy}>{busy ? "Patientez…" : mode === "login" ? "Se connecter →" : "S’inscrire →"}</button>
       {mode === "login" && <button type="button" className="ghost" disabled={busy} onClick={e => oublie(e.currentTarget.form!)}>Mot de passe oublié ?</button>}<p className="notice">{msg}</p>
     </form> : <section className="studio">
       {view === "accueil" && <div className="home">
