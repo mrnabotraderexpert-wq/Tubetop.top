@@ -32,7 +32,7 @@ Deno.serve(async (req) => {
   const b = await req.json();
   const table = () => db.from("music_generations");
   const admin = user.app_metadata?.admin === true;
-  // Chanson offerte : une par inscrit (e-mail confirmé), 20 par jour au total.
+  // Chanson offerte : une par inscrit (e-mail confirmé), 5 par jour au total.
   const offrable = !admin && !!user.email_confirmed_at;
   const balance = async () => {
     // Accès gratuit admin : app_metadata n'est modifiable que côté serveur.
@@ -52,6 +52,10 @@ Deno.serve(async (req) => {
       const treblo = Deno.env.get("TREBLO_API_KEY")?.trim();
       if (!genius || !treblo) return reply({ error: "Paiement pas encore ouvert." }, 503);
       if (!(await canDeliver(treblo))) return reply({ error: "Paiement momentanément indisponible. Réessayez plus tard." }, 503);
+      // Au plus 5 liens de paiement non réglés par heure et par client.
+      const recents = await db.from("music_payments").select("sira_id", { count: "exact", head: true }).eq("user_id", user.id).eq("paid", false).gte("created_at", new Date(Date.now() - 36e5).toISOString());
+      if (recents.error) return reply({ error: "Base indisponible." }, 500);
+      if ((recents.count ?? 0) >= 5) return reply({ error: "Trop de tentatives de paiement. Réessayez dans une heure." }, 429);
       // Sans payment_method : le client choisit son moyen de paiement sur la page GeniusPay.
       const r = await fetch(GENIUS, { method: "POST", headers: genius, body: JSON.stringify({
         amount: PRICE, currency: "XOF", description: "TubeTop : 3 chansons",

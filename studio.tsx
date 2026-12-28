@@ -256,7 +256,7 @@ export default function Studio() {
       </div>}
       <form className="panel" hidden={view !== "credits"} onSubmit={pay}>
         <p><strong>Crédits : {credits} chanson(s)</strong></p>
-        {offert && <p>🎁 1 chanson offerte disponible (sans votre voix, 20 offertes par jour).</p>}
+        {offert && <p>🎁 1 chanson offerte disponible (sans votre voix, 5 offertes par jour).</p>}
         <p>Paiement sécurisé par GeniusPay (Mobile Money ou carte).</p>
         <button className="primary wide" disabled={busy}>Payer 1 000 FCFA (3 chansons)</button>
         <p className="notice">{msg}</p>
