@@ -4,8 +4,6 @@ import { createClient } from "@supabase/supabase-js";
 
 // Lu avant la création du client, qui efface ensuite l'adresse.
 const lienRecuperation = typeof window !== "undefined" && window.location.hash.includes("type=recovery");
-const lienConfirmation = typeof window !== "undefined" && window.location.hash.includes("type=signup");
-const lienErreur = typeof window !== "undefined" && window.location.hash.includes("error_code=");
 const sb = createClient(
   "https://mhqxosbrcrglqygzaser.supabase.co",
   "sb_publishable_Sb0nlZpIQ9dnZ9tMyi4Y0g_qu1RaWXE"
@@ -49,22 +47,6 @@ async function toWav(blob: Blob) {
 
 const WHATSAPP = "https://chat.whatsapp.com/CXgBpxip6sAEAa93jZ9n9P?s=cl&p=a&iam=2";
 
-const APK = "https://github.com/mrnabotraderexpert-wq/Tubetop.top/releases/latest/download/tubetop.apk";
-
-const ICONS: Record<string, string> = {
-  accueil: "M3 11.5 12 3l9 8.500V21h-6v-6H9v6H3z",
-  creer: "M3 18.500 13.500 8l2.500 2.500L5.500 21zM17 2l1.200 3 3 1.200-3 1.200L17 10.400l-1.200-3-3-1.200 3-1.200zM8 2.500l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8zM19.500 13l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z",
-  sons: "M9 4l12-2.500V16a3.500 3 0 1 1-2.500-2.900V6.600L11.500 8v11a3.500 3 0 1 1-2.500-2.900z",
-  credits: "M4 4h14a2 2 0 0 1 2 2v1h-6a5 5 0 0 0 0 10h6v1a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm10 5h8v6h-8a3 3 0 0 1 0-6z",
-  params: "M12 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10zM3 21c0-4.500 4-7 9-7s9 2.500 9 7v1H3z",
-  stats: "M3 13h4v9H3zM10 8h4v14h-4zM17 2h4v20h-4z",
-  couronne: "M3 7l5 4 4-7 4 7 5-4-2 12H5z",
-  pieces: "M15 2c3.900 0 7 1.100 7 2.500S18.900 7 15 7 8 5.900 8 4.500 11.100 2 15 2zM8 7c1.500 1.200 4 1.800 7 1.800s5.500-.6 7-1.800v3c0 1.400-3.100 2.500-7 2.500S8 11.400 8 10zM9 12c3.900 0 7 1.100 7 2.500S12.900 17 9 17s-7-1.100-7-2.500S5.100 12 9 12zM2 17c1.500 1.200 4 1.800 7 1.800s5.500-.6 7-1.800v2.500C16 20.900 12.900 22 9 22s-7-1.100-7-2.500z",
-};
-const Icon = ({ n }: { n: string }) => <svg className={"ic ic-" + n} viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[n]} /></svg>;
-const Roue = () => <svg className="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="7" strokeWidth="3.500" /><circle cx="12" cy="12" r="10" strokeWidth="3" strokeDasharray="3.500 4.350" /></svg>;
-const Onde = () => <div className="wave" aria-hidden="true">{Array.from({ length: 56 }, (_, n) => <i key={n} style={{ height: 12 + Math.abs(Math.sin(n * 0.7) * Math.cos(n * 0.23)) * 88 + "%" }} />)}</div>;
-
 export default function Studio() {
   const [voix, setVoix] = useState("");
   const [accord, setAccord] = useState(false);
@@ -92,16 +74,7 @@ export default function Studio() {
   const play = (s: Song) => { setCurrent(s); const a = player.current!; a.src = s.song_url!; a.play().catch(() => {}); };
   const step = (n: number) => { const l = ready(songs); if (l.length) play(l[(l.findIndex(x => x.task_id === current?.task_id) + n + l.length) % l.length]); };
   const toggle = () => { const a = player.current!; if (!current) return step(1); a.paused ? a.play() : a.pause(); };
-  const [view, setView] = useState("accueil");
-  const go = (v: string) => {
-    if (v !== view) { window.history.pushState({ v }, ""); setView(v); setMsg(""); }
-    window.scrollTo(0, 0);
-  };
-  useEffect(() => {
-    const retour = (e: PopStateEvent) => setView(e.state?.v || "accueil");
-    window.addEventListener("popstate", retour);
-    return () => window.removeEventListener("popstate", retour);
-  }, []);
+  const go = (id: string) => document.getElementById(id)?.scrollIntoView();
   const [email, setEmail] = useState<string | null>(null);
   const [mode, setMode] = useState("login");
   const [msg, setMsg] = useState("");
@@ -139,7 +112,7 @@ export default function Studio() {
     const { data } = sb.auth.onAuthStateChange((ev, s) => { if (ev === "PASSWORD_RECOVERY") setRecovery(true); setEmail(s?.user.email ?? null); });
     return () => data.subscription.unsubscribe();
   }, []);
-  useEffect(() => { if (email) load(); else { setSongs([]); setCurrent(null); setView("accueil"); setCredits(0); setOffert(false); player.current?.pause(); } }, [email]);
+  useEffect(() => { if (email) load(); else { setSongs([]); setCurrent(null); player.current?.pause(); } }, [email]);
   useEffect(() => {
     const pending = songs.filter(s => s.task_id && !["SUCCESS", "FAILURE"].includes(s.status));
     if (!pending.length) return;
@@ -149,11 +122,6 @@ export default function Studio() {
     }, 12000);
     return () => clearTimeout(t);
   }, [songs]);
-
-  useEffect(() => {
-    if (lienErreur) setMsg("Ce lien est invalide ou a expiré.");
-    else if (lienConfirmation) setMsg("✅ Inscription confirmée. Bienvenue sur TubeTop !");
-  }, []);
 
   async function oublie(form: HTMLFormElement) {
     const champ = form.elements.namedItem("email") as HTMLInputElement;
@@ -170,35 +138,11 @@ export default function Studio() {
     if (error) return setMsg("Impossible de changer le mot de passe. Demandez un nouveau lien.");
     setRecovery(false); setMsg("Mot de passe modifié.");
   }
-  // Traduit les erreurs de Supabase en messages clairs.
-  const erreurAuth = (error: any) => {
-    const m = String(error?.message || "");
-    if (m === "{}" || Number(error?.status) >= 500 || /sending .*email/i.test(m))
-      return `Le serveur n'a pas pu terminer la demande, probablement à cause de l'envoi de l'e-mail (code ${error?.status || "inconnu"}). Réessayez plus tard.`;
-    if (/rate limit|security purposes/i.test(m)) return "Trop d'essais. Patientez quelques minutes.";
-    if (/not confirmed/i.test(m)) return "Confirmez d'abord votre inscription avec le lien reçu par e-mail.";
-    if (/invalid login/i.test(m)) return "E-mail ou mot de passe incorrect.";
-    if (/already registered/i.test(m)) return "Cet e-mail a déjà un compte. Utilisez Connexion.";
-    if (/password/i.test(m)) return "Mot de passe refusé. Choisissez-en un plus long et plus complexe.";
-    return "Impossible pour le moment : " + m;
-  };
   async function auth(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.currentTarget)) as { email: string; password: string };
-    setBusy(true); setMsg("Patientez…");
-    try {
-      if (mode === "login") {
-        const { error } = await sb.auth.signInWithPassword(f);
-        setMsg(error ? erreurAuth(error) : "");
-      } else {
-        const { data, error } = await sb.auth.signUp({ ...f, options: { emailRedirectTo: window.location.origin + "/" } });
-        if (error) setMsg(erreurAuth(error));
-        else if (data.session) setMsg("");
-        else if (data.user?.identities?.length === 0) setMsg("Cet e-mail a peut-être déjà un compte. Utilisez Connexion ou « Mot de passe oublié ».");
-        else setMsg(`📩 Confirmez votre inscription : ouvrez l'e-mail envoyé à ${f.email} et touchez le lien. Regardez aussi les spams.`);
-      }
-    } catch (err: any) { setMsg(erreurAuth(err)); }
-    setBusy(false);
+    const { data, error } = mode === "login" ? await sb.auth.signInWithPassword(f) : await sb.auth.signUp(f);
+    setMsg(error ? error.message : data.session ? "" : "Vérifiez votre e-mail pour confirmer le compte.");
   }
   async function generate(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -233,29 +177,14 @@ export default function Studio() {
   const options = (name: string, label: string, list: string) =>
     <label>{label}<select name={name}>{list.split(",").map(o => <option key={o}>{o}</option>)}</select></label>;
 
-  const connecte = !!email && !recovery;
-  const derniere = songs[0];
-  const etat = (s: Song) => s.status === "SUCCESS" ? "Prête" : s.status === "FAILURE" ? "Échec, crédit rendu" : "Composition en cours";
-  const solde = credits.toLocaleString("fr-FR");
-  const tuile = (v: string, icone: string, titre: string, texte: string) =>
-    <button className="tile" onClick={() => go(v)}><Icon n={icone} /><span><strong>{titre}</strong><small>{texte}</small></span><b>›</b></button>;
-
-  return <main className={connecte ? "app" : ""}>
-    <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
-      <linearGradient id="neon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#d34bff" /><stop offset="1" stopColor="#4a3cff" /></linearGradient>
-      <linearGradient id="or" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffe45c" /><stop offset="1" stopColor="#f29d0b" /></linearGradient>
-    </svg>
+  return <main>
     <header><span className="brand"><span className="brandmark">T</span><span>TubeTop</span></span>
-      {connecte && <div className="actions">
-        <button className="solde" onClick={() => go("credits")}><Icon n="credits" /><span><strong>{solde} crédit{credits > 1 ? "s" : ""}</strong><small>● Compte actif</small></span></button>
-        <button className="roue" onClick={() => go("params")} aria-label="Paramètres"><Roue /></button>
-      </div>}</header>
-    {!connecte && <div className="deck">
-      <Onde />
-      <button className={"orb" + (busy ? " busy" : "")} onClick={() => document.getElementById("creer")?.scrollIntoView()}><span>✦</span>Créer</button>
+      {email && <button className="ghost" onClick={() => sb.auth.signOut()}>Déconnexion</button>}</header>
+    <div className="deck">
+      <div className="wave" aria-hidden="true">{Array.from({ length: 56 }, (_, n) => <i key={n} style={{ height: 12 + Math.abs(Math.sin(n * 0.7) * Math.cos(n * 0.23)) * 88 + "%" }} />)}</div>
+      <button className={"orb" + (busy ? " busy" : "")} onClick={() => go("creer")}><span>✦</span>Créer</button>
       <h1>Votre idée devient une chanson</h1>
-      <a className="primary apk" href={APK}>⬇ Télécharger l’APK</a>
-    </div>}
+    </div>
     {recovery && email ? <form className="panel auth" onSubmit={nouveauMotDePasse}>
       <label>Nouveau mot de passe<input name="password" type="password" minLength={8} autoComplete="new-password" required /></label>
       <button className="primary wide">Enregistrer</button><p className="notice">{msg}</p>
@@ -264,36 +193,17 @@ export default function Studio() {
         <button type="button" key={m} className={"tab" + (mode === m ? " active" : "")} onClick={() => setMode(m)}>{l}</button>)}</div>
       <label>E-mail<input name="email" type="email" required /></label>
       <label>Mot de passe<input name="password" type="password" minLength={8} required /></label>
-      <button className="primary wide" disabled={busy}>{busy ? "Patientez…" : mode === "login" ? "Se connecter →" : "S’inscrire →"}</button>
+      <button className="primary wide">Continuer →</button>
       {mode === "login" && <button type="button" className="ghost" disabled={busy} onClick={e => oublie(e.currentTarget.form!)}>Mot de passe oublié ?</button>}<p className="notice">{msg}</p>
     </form> : <section className="studio">
-      {view === "accueil" && <div className="home">
-        <Onde />
-        <div className="card">
-          <button className="card-head" onClick={() => go("sons")}><Icon n="couronne" /><strong>Mes créations</strong><span>Voir tout ›</span></button>
-          <button className="card-row" onClick={() => { if (derniere?.song_url) play(derniere); else go(derniere ? "sons" : "creer"); }}>
-            <i>{derniere?.song_url ? "▶" : <Icon n="sons" />}</i>
-            <span><strong>{derniere ? derniere.prompt.slice(0, 40) : "Aucune chanson pour le moment"}</strong><small>{derniere ? etat(derniere) : "Créez votre première chanson maintenant !"}</small></span><b>›</b>
-          </button>
-        </div>
-        <div className="tiles">
-          {tuile("sons", "sons", "Mes sons", "Votre bibliothèque")}
-          {tuile("credits", "pieces", "Crédits", "Solde et rechargement")}
-          {tuile("stats", "stats", "Statistiques", "Vos créations")}
-          {tuile("params", "params", "Paramètres", "Profil et compte")}
-        </div>
-        <button className="create" onClick={() => go("creer")}><Icon n="creer" /><span><strong>Créer</strong><small>{offert ? "🎁 1 chanson offerte" : "Générer votre musique"}</small></span><b>›</b></button>
-        <p className="notice">{msg}</p>
-      </div>}
-      <form className="panel" hidden={view !== "credits"} onSubmit={pay}>
+      <form id="credits" className="panel" onSubmit={pay}>
         <p><strong>Crédits : {credits} chanson(s)</strong></p>
-        {offert && <p>🎁 1 chanson offerte disponible (sans votre voix, 5 offertes par jour).</p>}
+        {offert && <p>🎁 1 chanson offerte disponible (sans votre voix, 20 offertes par jour).</p>}
         <p>Paiement sécurisé par GeniusPay (Mobile Money ou carte).</p>
         <button className="primary wide" disabled={busy}>Payer 1 000 FCFA (3 chansons)</button>
-        <p className="notice">{msg}</p>
         {waiting && <button type="button" className="ghost" onClick={wallet}>Vérifier mon paiement</button>}
       </form>
-      <form className="panel" hidden={view !== "creer"} onSubmit={generate}>
+      <form id="creer" className="panel" onSubmit={generate}>
         <label>Titre<input name="titre" maxLength={80} /></label>
         <label>Expliquez votre chanson<textarea name="prompt" rows={3} /></label>
         <div className="two">{options("style", "Style", "Afrobeat,Mandingue,Rap,R&B,Gospel,Reggae,Pop,Amapiano,Acoustique")}
@@ -316,47 +226,29 @@ export default function Studio() {
         <button className="primary wide" disabled={busy}>{busy ? "Envoi…" : "✓ Valider et générer la musique"}</button>
         <p className="notice">{msg}</p>
       </form>
-      {view === "sons" && <div>
-        <h2>Mes créations</h2>
-        <p className="notice">Téléchargez vos chansons : les liens expirent au bout de 7 jours.</p>
+      <div id="sons" className="section-head history-head"><h2>Mes créations</h2></div>
+      <p className="notice">Téléchargez vos chansons : les liens expirent au bout de 7 jours.</p>
       <div className="history">{songs.length === 0 && <p>Aucune chanson. Touchez « Créer » pour composer la première.</p>}
         {songs.map(s => <div className="history-item" key={s.task_id}>
           <button className="art" style={cover(s.task_id || s.prompt)} disabled={!s.song_url} onClick={() => play(s)} aria-label="Écouter">{s.song_url ? "▶" : "…"}</button>
           <div><strong>{s.prompt.slice(0, 60)}</strong><small>{s.status === "SUCCESS" ? "Prête" : s.status === "FAILURE" ? "Échec, crédit rendu" : "Composition en cours"}</small></div>
           {s.song_url && <a href={s.song_url} target="_blank" rel="noreferrer" aria-label="Télécharger">↓</a>}
         </div>)}</div>
-        <p className="notice">{msg}</p>
-      </div>}
-      {view === "stats" && <div>
-        <h2>Statistiques</h2>
-        <div className="stats">{[["Chansons", songs.length], ["Prêtes", ready(songs).length],
-          ["En cours", songs.filter(s => !["SUCCESS", "FAILURE"].includes(s.status)).length],
-          ["Échecs", songs.filter(s => s.status === "FAILURE").length]].map(([l, n]) => <div className="panel" key={l}><strong>{n}</strong><small>{l}</small></div>)}</div>
-        <p className="muted">Calculé sur vos 30 dernières créations.</p>
-      </div>}
-      {view === "params" && <div>
-        <h2>Paramètres</h2>
-        <div className="panel menu">
-          <p><small className="muted">Compte</small><br />{email}</p>
-          <a className="ghost" href={WHATSAPP} target="_blank" rel="noopener noreferrer">💬 Aide WhatsApp</a>
-          <a className="ghost" href={APK}>⬇ Télécharger l’APK</a>
-          <button className="ghost" onClick={() => sb.auth.signOut()}>Déconnexion</button>
-        </div>
-      </div>}
     </section>}
     <audio ref={player} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => step(1)} />
-    {connecte && <div className="bottom">
-      {current && <div className="mini">
-        <div className="art" style={cover(current.task_id)} />
-        <strong>{current.prompt.slice(0, 40)}</strong>
+    {email && <div className="dock">
+      <div className="player">
+        <div className="art" style={cover(current?.task_id || "tubetop")} />
+        <strong>{current ? current.prompt.slice(0, 40) : "Choisissez une chanson"}</strong>
         <button onClick={() => step(-1)} aria-label="Précédente">⏮</button>
         <button className="play" onClick={toggle} aria-label={playing ? "Pause" : "Lecture"}>{playing ? "❚❚" : "▶"}</button>
         <button onClick={() => step(1)} aria-label="Suivante">⏭</button>
-      </div>}
-      <nav className="tabbar">{[["accueil", "Accueil"], ["creer", "Créer"], ["sons", "Mes sons"], ["credits", "Crédits"]].map(([id, l]) =>
-        <button key={id} className={view === id ? "on" : ""} onClick={() => go(id)}><Icon n={id} />{l}</button>)}</nav>
+      </div>
+      <nav>{[["creer", "✦ Créer"], ["sons", "♫ Mes sons"], ["credits", "◎ Crédits"]].map(([id, l]) => <button key={id} onClick={() => go(id)}>{l}</button>)}</nav>
     </div>}
-    {!connecte && <a className="wa" href={WHATSAPP} target="_blank" rel="noopener noreferrer"><span aria-hidden="true">💬</span> Aide WhatsApp</a>}
-    {(!connecte || view === "params") && <footer>© TubeTop · Musique générée avec <a href="https://treblo.com" target="_blank" rel="noreferrer">Treblo</a></footer>}
+    <a className={"wa" + (email ? " haut" : "")} href={WHATSAPP} target="_blank" rel="noopener noreferrer">
+      <span aria-hidden="true">💬</span> Aide WhatsApp
+    </a>
+    <footer>© TubeTop · Musique générée avec <a href="https://treblo.com" target="_blank" rel="noreferrer">Treblo</a></footer>
   </main>;
 }
