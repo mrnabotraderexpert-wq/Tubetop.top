@@ -1,7 +1,6 @@
 // Secrets requis : GENIUSPAY_API_KEY, GENIUSPAY_API_SECRET
 // Le contenu reçu n'est jamais cru : le paiement est revérifié auprès de GeniusPay.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-const PRICE = 1000;
 const GENIUS = "https://geniuspay.ci/api/v1/merchant/payments";
 
 Deno.serve(async (req) => {
@@ -13,7 +12,7 @@ Deno.serve(async (req) => {
     return new Response("ignore");
   }
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-  const { data: row, error } = await db.from("music_payments").select("paid,user_id").eq("sira_id", reference).maybeSingle();
+  const { data: row, error } = await db.from("music_payments").select("paid,user_id,montant").eq("sira_id", reference).maybeSingle();
   if (error) return new Response("base", { status: 500 });
   if (!row || row.paid) return new Response("ok");
   const r = await fetch(`${GENIUS}/${encodeURIComponent(reference)}`, { headers: {
@@ -27,7 +26,7 @@ Deno.serve(async (req) => {
   // Sandbox (argent fictif) : accepté uniquement pour un compte administrateur.
   let permis = d?.environment !== "sandbox";
   if (!permis) permis = (await db.auth.admin.getUserById(row.user_id)).data.user?.app_metadata?.admin === true;
-  if (d?.status === "completed" && Number(d.amount) === PRICE && permis) {
+  if (d?.status === "completed" && Number(d.amount) === row.montant && permis) {
     const { error: e } = await db.from("music_payments").update({ paid: true }).eq("sira_id", reference);
     if (e) return new Response("base", { status: 500 });
   }

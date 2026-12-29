@@ -116,3 +116,6 @@ main.app{padding:0 14px 170px;max-width:520px}
 .menu{display:grid;gap:10px;overflow-wrap:anywhere}
 .menu a{text-decoration:none;text-align:center}
 .app footer{padding-bottom:26px}
+
+.history-item { flex-wrap: wrap; }
+.history-item > .panel, .history-item > .ghost { flex-basis: 100%; }

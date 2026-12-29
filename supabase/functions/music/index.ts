@@ -2,7 +2,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
-const PRICE = 1000, SONGS = 3;
+// Prix en FCFA -> nombre de chansons.
+const PACKS: Record<number, number> = { 1000: 3, 2500: 8, 5000: 17, 10000: 36 };
 const GENIUS = "https://geniuspay.ci/api/v1/merchant/payments";
 const SITE = "https://tubetop.top/";
 const API = "https://api.treblo.com/v1/generations";
@@ -15,12 +16,12 @@ function geniusHeaders(): Record<string, string> | null {
 }
 
 // Vrai seulement si le compte Treblo peut livrer un pack entier.
-async function canDeliver(key: string) {
+async function canDeliver(key: string, n: number) {
   try {
     const r = await fetch("https://api.treblo.com/v1/credits/balance", { headers: { Authorization: `Bearer ${key}` } });
     if (!r.ok) return false;
     const d = await r.json();
-    return (d.num_credits || 0) + (d.num_credits_payg || 0) >= SONGS * 100;
+    return (d.num_credits || 0) + (d.num_credits_payg || 0) >= n * 100;
   } catch { return false; }
 }
 
@@ -37,11 +38,11 @@ Deno.serve(async (req) => {
   const balance = async () => {
     // Accès gratuit admin : app_metadata n'est modifiable que côté serveur.
     if (admin) return 9999;
-    const paid = await db.from("music_payments").select("sira_id", { count: "exact", head: true }).eq("user_id", user.id).eq("paid", true);
+    const paid = await db.from("music_payments").select("chansons").eq("user_id", user.id).eq("paid", true);
     const all = await table().select("cout").eq("user_id", user.id).eq("gratuit", false).neq("status", "FAILURE");
     if (paid.error || all.error) throw new Error("base");
     // Une chanson avec la voix du client compte deux crédits.
-    return (paid.count ?? 0) * SONGS - (all.data || []).reduce((n, g) => n + (g.cout || 1), 0);
+    return (paid.data || []).reduce((n, p) => n + p.chansons, 0) - (all.data || []).reduce((n, g) => n + (g.cout || 1), 0);
   };
 
   if (b.action === "pay" || b.action === "balance") {
@@ -50,14 +51,16 @@ Deno.serve(async (req) => {
       // Pas d'encaissement tant que le moteur musical n'est pas configuré.
       const treblo = Deno.env.get("TREBLO_API_KEY")?.trim();
       if (!genius || !treblo) return reply({ error: "Paiement pas encore ouvert." }, 503);
-      if (!(await canDeliver(treblo))) return reply({ error: "Paiement momentanément indisponible. Réessayez plus tard." }, 503);
+      const montant = Number(b.pack) || 1000, chansons = PACKS[montant];
+      if (!chansons) return reply({ error: "Pack inconnu." }, 400);
+      if (!(await canDeliver(treblo, chansons))) return reply({ error: "Paiement momentanément indisponible. Réessayez plus tard." }, 503);
       // Au plus 5 liens de paiement non réglés par heure et par client.
       const recents = await db.from("music_payments").select("sira_id", { count: "exact", head: true }).eq("user_id", user.id).eq("paid", false).gte("created_at", new Date(Date.now() - 36e5).toISOString());
       if (recents.error) return reply({ error: "Base indisponible." }, 500);
       if ((recents.count ?? 0) >= 5) return reply({ error: "Trop de tentatives de paiement. Réessayez dans une heure." }, 429);
       // Sans payment_method : le client choisit son moyen de paiement sur la page GeniusPay.
       const r = await fetch(GENIUS, { method: "POST", headers: genius, body: JSON.stringify({
-        amount: PRICE, currency: "XOF", description: "TubeTop : 3 chansons",
+        amount: montant, currency: "XOF", description: `TubeTop : ${chansons} chansons`,
         customer: { email: user.email }, success_url: SITE, error_url: SITE, metadata: { user_id: user.id },
       }) });
       const d = await r.json().catch(() => ({}));
@@ -67,7 +70,7 @@ Deno.serve(async (req) => {
         const code = admin ? ` (admin : GeniusPay ${r.status} ${d.error?.code || ""})` : "";
         return reply({ error: `Paiement refusé. Réessayez plus tard.${code}` }, 502);
       }
-      const { error } = await db.from("music_payments").insert({ sira_id: reference, user_id: user.id });
+      const { error } = await db.from("music_payments").insert({ sira_id: reference, user_id: user.id, montant, chansons });
       if (error) return reply({ error: "Paiement non enregistré. Ne payez pas." }, 500);
       return reply({ ok: true, url });
     }
@@ -75,14 +78,14 @@ Deno.serve(async (req) => {
     if (genius) {
       // Le lien GeniusPay expire après 24 h ; marge pour les confirmations tardives.
       const since = new Date(Date.now() - 2 * 864e5).toISOString();
-      const { data: open } = await db.from("music_payments").select("sira_id").eq("user_id", user.id).eq("paid", false).gte("created_at", since);
+      const { data: open } = await db.from("music_payments").select("sira_id,montant").eq("user_id", user.id).eq("paid", false).gte("created_at", since);
       for (const p of open || []) {
         try {
           const r = await fetch(`${GENIUS}/${encodeURIComponent(p.sira_id)}`, { headers: genius });
           if (r.status === 404) continue;
           const d = (await r.json()).data;
           // Les paiements de test (sandbox) ne donnent jamais de crédits.
-          if (d?.status === "completed" && Number(d.amount) === PRICE && d.environment !== "sandbox") {
+          if (d?.status === "completed" && Number(d.amount) === p.montant && d.environment !== "sandbox") {
             await db.from("music_payments").update({ paid: true }).eq("sira_id", p.sira_id);
           } else if (!["completed", "failed", "cancelled", "expired", "refunded"].includes(d?.status)) waiting = true;
         } catch { waiting = true; }
@@ -142,9 +145,9 @@ Deno.serve(async (req) => {
   const cancel = async (msg: string, code: number) => { await table().delete().eq("id", row.id); return reply({ error: msg }, code); };
   // La voix du client n'est jamais offerte.
   const offert = !voix && offrable && (await db.rpc("prendre_gratuit", { p_user: user.id, p_id: row.id })).data === true;
-  if (!offert && (await balance()) < 0) return cancel(voix ? `Il faut ${art ? art.tarif : 2} crédits pour cette voix.` : "Plus de crédits : payez 1 000 FCFA pour 3 chansons.", 402);
+  if (!offert && (await balance()) < 0) return cancel(voix ? `Il faut ${art ? art.tarif : 2} crédits pour cette voix.` : "Plus de crédits : achetez un pack de chansons.", 402);
   const r = await fetch(`${API}/v3${voix ? "/reference" : ""}`, { method: "POST", headers: { ...headers, "Idempotency-Key": crypto.randomUUID() },
-    body: JSON.stringify({ prompt, instrumental: !!b.instrumental, length_range: [150, 210], ...(lyrics && !b.instrumental ? { lyrics } : {}),
+    body: JSON.stringify({ prompt, instrumental: !!b.instrumental, length_range: b.court ? [30, 60] : [150, 210], ...(lyrics && !b.instrumental ? { lyrics } : {}),
       ...(voix ? { audio_base64: voix, reference_mode: "voice", voice_from_song: false } : {}) }) });
   const raw = await r.text();
   let d: any = {};

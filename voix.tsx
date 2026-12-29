@@ -134,7 +134,7 @@ export default function Voices({ api, choisir }: { api: (b: object, fn?: string)
       {d.moi && <label className="check"><input type="checkbox" name="actif" defaultChecked={m.actif} /> Ma voix est active</label>}
       <button type="button" className="ghost" onClick={record}>{sec ? `■ Arrêter (${sec} / 45 s)` : d.moi ? "● Réenregistrer 45 secondes" : "● Enregistrer 45 secondes"}</button>
       <label>Ou envoyer un fichier audio (voix seule, 45 secondes minimum)<input type="file" accept="audio/*" disabled={busy || !!sec} onChange={importer} /></label>
-      {audio && <><audio controls src={ecoute} /><label className="check"><input type="checkbox" name="accord" required /> {d.consentement}</label></>}
+      {audio && <><audio controls src={ecoute} /><label className="check"><input type="checkbox" name="accord" required /> {d.consentement?.replace("via Treblo", "via son prestataire musical")}</label></>}
       <button className="primary wide" disabled={busy || !!sec}>{busy ? "Envoi…" : audio ? "Publier ma voix" : "Enregistrer les modifications"}</button>
     </form>
     {d.revenus && <form className="panel" onSubmit={retirer}>

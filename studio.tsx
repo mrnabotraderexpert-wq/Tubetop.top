@@ -66,7 +66,82 @@ const Icon = ({ n }: { n: string }) => <svg className={"ic ic-" + n} viewBox="0 
 const Roue = () => <svg className="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="7" strokeWidth="3.500" /><circle cx="12" cy="12" r="10" strokeWidth="3" strokeDasharray="3.500 4.350" /></svg>;
 const Onde = () => <div className="wave" aria-hidden="true">{Array.from({ length: 56 }, (_, n) => <i key={n} style={{ height: 12 + Math.abs(Math.sin(n * 0.7) * Math.cos(n * 0.23)) * 88 + "%" }} />)}</div>;
 
-export default function Studio() {
+import Affiliation from "./affiliation";
+import { Offrir, PageCadeau } from "./cadeau";
+
+let pack = 1000;
+const EVENEMENTS: Record<string, string> = {
+  "Anniversaire": "Chanson joyeuse pour souhaiter un bon anniversaire, santé et bonheur",
+  "Mariage": "Chanson de mariage pleine d'amour, de vœux et de bénédictions pour les mariés",
+  "Baptême": "Chanson de baptême qui souhaite la bienvenue au bébé et félicite la famille",
+  "Joyeux Nouvel An": "Chanson festive de bonne année avec des vœux de paix, santé et réussite",
+  "Pensée du jour": "Chanson courte et positive avec une pensée inspirante pour bien commencer la journée",
+  "Fête": "Chanson de fête chaleureuse avec des vœux de joie et de partage",
+  "Félicitations": "Chanson pour féliciter une réussite et encourager pour la suite",
+};
+const dedicace = (nom?: string) => nom?.trim() ? `Chanson dédiée à ${nom.trim()} : chante pour cette personne et répète son prénom dans le refrain. ` : "";
+
+function Profil({ email, credits, sons, go }: { email: string | null; credits: number; sons: number; go: (v: string) => void }) {
+  const [p, setP] = useState<any>(null), [note, setNote] = useState("");
+  useEffect(() => { sb.auth.getUser().then(({ data }) => setP(data.user?.user_metadata || {})); }, []);
+
+  async function enregistrer(e: any) {
+    e.preventDefault();
+    const { error } = await sb.auth.updateUser({ data: Object.fromEntries(new FormData(e.currentTarget)) });
+    setNote(error ? "Profil non enregistré. Réessayez." : "Profil enregistré.");
+  }
+  async function securiser(e: any) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const { error } = await sb.auth.updateUser({ password: String(new FormData(form).get("password")) });
+    if (!error) form.reset();
+    setNote(error ? "Mot de passe non modifié : " + error.message : "Mot de passe modifié.");
+  }
+  const rond = { width: 72, height: 72, borderRadius: "50%", margin: "0 auto 8px", display: "grid", placeItems: "center", fontSize: 30, fontWeight: 700, color: "#fff", background: "linear-gradient(135deg,#a24bff,#2ed3f7)" };
+  if (!p) return <p className="notice">Chargement…</p>;
+  const champ = (name: string, label: string, type = "text") => <label>{label}<input name={name} type={type} defaultValue={p[name] || ""} maxLength={80} /></label>;
+
+  return <div>
+    <h2>Mon profil</h2>
+    <div className="panel" style={{ textAlign: "center" }}>
+      <div style={rond}>{(p.nom || email || "?").charAt(0).toUpperCase()}</div>
+      <strong>{p.nom || "Ajoutez votre nom"}</strong>
+      <p className="muted">{email}</p>
+      <p>{credits} crédits · {sons} chanson(s)</p>
+    </div>
+    <form className="panel" onSubmit={enregistrer}>
+      <h3>Informations personnelles</h3>
+      {champ("nom", "Nom complet")}{champ("telephone", "Téléphone", "tel")}{champ("ville", "Ville")}
+      <button className="primary wide">Enregistrer</button>
+    </form>
+    <div className="panel menu">
+      <h3>Mon activité</h3>
+      <button className="ghost" onClick={() => go("sons")}>🎵 Mes sons</button>
+      <button className="ghost" onClick={() => go("voix")}>🎙️ Ma voix d’artiste</button>
+      <button className="ghost" onClick={() => go("credits")}>💳 Recharger mes crédits</button>
+    </div>
+    <form className="panel" onSubmit={securiser}>
+      <h3>Sécurité</h3>
+      <label>Nouveau mot de passe<input name="password" type="password" minLength={6} autoComplete="new-password" required /></label>
+      <button className="ghost">Changer le mot de passe</button>
+    </form>
+    <p className="notice">{note}</p>
+    <div className="panel menu">
+      <h3>Aide et application</h3>
+      <a className="ghost" href={WHATSAPP} target="_blank" rel="noopener noreferrer">💬 Aide WhatsApp</a>
+      <a className="ghost" href={APK}>⬇ Télécharger l’APK</a>
+      <button className="ghost" onClick={() => sb.auth.signOut()}>Déconnexion</button>
+    </div>
+  </div>;
+}
+
+export default function Page() {
+  const [cadeau, setCadeau] = useState<string | null>(null);
+  useEffect(() => { setCadeau(new URLSearchParams(location.search).get("cadeau")); }, []);
+  return cadeau ? <PageCadeau id={cadeau} sb={sb} /> : <Studio />;
+}
+
+function Studio() {
   const [voix, setVoix] = useState("");
   const [accord, setAccord] = useState(false);
   const [artiste, setArtiste] = useState<Voix | null>(null);
@@ -105,6 +180,21 @@ export default function Studio() {
     return () => window.removeEventListener("popstate", retour);
   }, []);
   const [email, setEmail] = useState<string | null>(null);
+  // Affiliation : on garde le premier lien reçu pendant 30 jours.
+  useEffect(() => {
+    try {
+      const code = new URLSearchParams(location.search).get("ref");
+      const garde = JSON.parse(localStorage.getItem("ref") || "null");
+      if (code && (!garde || Date.now() - garde.t > 30 * 864e5)) localStorage.setItem("ref", JSON.stringify({ code, t: Date.now() }));
+      if (code && !sessionStorage.getItem("clic")) { sessionStorage.setItem("clic", "1"); sb.rpc("affi_clic", { p_code: code }).then(() => {}); }
+    } catch { /* stockage indisponible */ }
+  }, []);
+  useEffect(() => {
+    try {
+      const garde = JSON.parse(localStorage.getItem("ref") || "null");
+      if (email && garde && Date.now() - garde.t < 30 * 864e5) sb.rpc("affi_lier", { p_code: garde.code }).then(() => {});
+    } catch { /* stockage indisponible */ }
+  }, [email]);
   const [mode, setMode] = useState("login");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -126,7 +216,7 @@ export default function Studio() {
     e.preventDefault();
     setBusy(true); setMsg("");
     try {
-      const d = await api({ action: "pay" });
+      const d = await api({ action: "pay", pack });
       setMsg("Ouverture de la page de paiement…");
       setWaiting(true);
       window.location.href = d.url;
@@ -205,20 +295,32 @@ export default function Studio() {
   async function generate(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+    const court = !!f.evenement;
+    if (court) { f.titre = f.titre.trim() || f.evenement; f.prompt = `${EVENEMENTS[f.evenement]}. ${f.prompt}`; }
     if (!f.prompt.trim() && !f.lyrics.trim()) return setMsg("Décrivez la chanson ou ajoutez des paroles.");
     if (recording) return setMsg("Arrêtez d'abord l'enregistrement.");
     if (!artiste && voix && !f.instrumental && !accord) return setMsg("Cochez la case d'accord pour la voix.");
+    const noms = (f.destinataire || "").split(",").map(n => n.trim()).filter(Boolean);
+    if (noms.length > 5) return setMsg("5 prénoms au maximum à la fois.");
+    if (noms.length > 1 && f.lyrics.trim()) return setMsg("Pour plusieurs prénoms, laissez les paroles vides : l’IA les écrit pour chacun.");
     setBusy(true); setMsg("");
+    let lancees = 0;
     try {
+      for (const nom of noms.length ? noms : [""]) {
       await api({
         ...(f.instrumental ? {} : artiste ? { artiste: artiste.id, tarif: artiste.tarif } : voix ? { voix, accord } : {}),
-        prompt: `${f.titre}. ${f.prompt}. Genre: ${f.style}. Langue chantée: ${f.lang}. ${f.voice}.`,
-        lyrics: f.lyrics, instrumental: !!f.instrumental,
+        prompt: `${dedicace(nom)}${f.titre}. ${f.prompt}. Genre: ${f.style}. Langue chantée: ${f.lang}. ${f.voice}.`,
+        lyrics: f.lyrics, instrumental: !!f.instrumental, court,
       });
+      lancees++;
+      }
       setMsg("Composition en cours…");
       await load();
       await wallet();
-    } catch (err: any) { setMsg(err.message); }
+    } catch (err: any) {
+      setMsg(lancees ? `${lancees} chanson(s) lancée(s) sur ${noms.length}. ${err.message}` : err.message);
+      if (lancees) { await load(); await wallet(); }
+    }
     setBusy(false);
   }
   async function write(form: HTMLFormElement) {
@@ -226,7 +328,7 @@ export default function Studio() {
     if (!f.titre.trim() || !f.prompt.trim()) return setMsg("Donnez un titre et expliquez votre chanson.");
     setBusy(true); setMsg("TubeTop IA écrit…");
     try {
-      const d = await api(f, "paroles");
+      const d = await api({ ...f, prompt: dedicace(f.destinataire) + f.prompt }, "paroles");
       (form.elements.namedItem("lyrics") as HTMLTextAreaElement).value = d.lyrics;
       setMsg("Relisez, corrigez, puis validez.");
     } catch (err: any) { setMsg(err.message); }
@@ -283,6 +385,7 @@ export default function Studio() {
           {tuile("credits", "pieces", "Crédits", "Solde et rechargement")}
           {tuile("voix", "sons", "Voix d’artistes", "Chanter ou prêter sa voix")}
           {tuile("stats", "stats", "Statistiques", "Vos créations")}
+          {tuile("affiliation", "credits", "Affiliation", "Gagnez des commissions")}
           {tuile("params", "params", "Paramètres", "Profil et compte")}
         </div>
         <button className="create" onClick={() => go("creer")}><Icon n="creer" /><span><strong>Créer</strong><small>{offert ? "🎁 1 chanson offerte" : "Générer votre musique"}</small></span><b>›</b></button>
@@ -291,13 +394,17 @@ export default function Studio() {
       <form className="panel" hidden={view !== "credits"} onSubmit={pay}>
         <p><strong>Crédits : {credits} chanson(s)</strong></p>
         {offert && <p>🎁 1 chanson offerte disponible (sans votre voix, 5 offertes par jour).</p>}
-        <p>Paiement sécurisé par GeniusPay (Mobile Money ou carte).</p>
-        <button className="primary wide" disabled={busy}>Payer 1 000 FCFA (3 chansons)</button>
+        <p>Paiement sécurisé (Mobile Money ou carte).</p>
+        {[[1000, 3], [2500, 8], [5000, 17], [10000, 36]].map(([prix, n]) =>
+          <button key={prix} className="primary wide" disabled={busy} onClick={() => { pack = prix; }}>{prix.toLocaleString("fr-FR")} FCFA · {n} chansons</button>)}
         <p className="notice">{msg}</p>
         {waiting && <button type="button" className="ghost" onClick={wallet}>Vérifier mon paiement</button>}
       </form>
       <form className="panel" hidden={view !== "creer"} onSubmit={generate}>
+        <label>Événement (chanson automatique d’environ 45 secondes)
+          <select name="evenement"><option value="">Aucun : chanson complète</option>{Object.keys(EVENEMENTS).map(n => <option key={n}>{n}</option>)}</select></label>
         <label>Titre<input name="titre" maxLength={80} /></label>
+        <label>Chanson pour (prénom). Plusieurs : séparez par des virgules, 5 au maximum, une chanson payante chacun<input name="destinataire" maxLength={200} placeholder="Awa, Moussa, Fanta" /></label>
         <label>Expliquez votre chanson<textarea name="prompt" rows={3} /></label>
         <div className="two">{options("style", "Style", "Afrobeat,Mandingue,Rap,R&B,Gospel,Reggae,Pop,Amapiano,Acoustique")}
           {options("lang", "Langue", "Français,Bambara,Anglais,Arabe,Soninké,Peul,Songhaï,Wolof")}</div>
@@ -305,7 +412,8 @@ export default function Studio() {
         <button type="button" className="ghost" disabled={busy} onClick={e => write(e.currentTarget.form!)}>✦ Générer avec TubeTop IA</button>
         <label>Paroles (modifiables)<textarea name="lyrics" rows={10} maxLength={4000} /></label>
         {options("voice", "Voix", "Voix au choix de l’IA,Voix masculine,Voix féminine")}
-        {artiste && <div className="panel"><p>Voix de <strong>{artiste.nom}</strong> : {artiste.tarif} crédits</p><button type="button" className="ghost" onClick={() => setArtiste(null)}>Retirer cette voix</button></div>}
+        {artiste && <div className="panel"><p>Voix de <strong>{artiste.nom}</strong> : {artiste.tarif} crédits (avec votre propre voix : 1 crédit seulement)</p><button type="button" className="ghost" onClick={() => setArtiste(null)}>Retirer cette voix</button></div>}
+        <button type="button" className="ghost" onClick={() => go("voix")}>{artiste ? "🎙️ Changer de voix d’artiste" : "🎙️ Choisir la voix d’un artiste"}</button>
         <fieldset className="voice" hidden={!!artiste}>
           <legend>🎤 Chanter avec ma voix (2 crédits)</legend>
           <button type="button" className="ghost" onClick={record}>{recording ? "■ Arrêter" : voix ? "Réenregistrer" : "● Enregistrer ma voix"}</button>
@@ -314,7 +422,7 @@ export default function Studio() {
             <label className="check"><input type="checkbox" checked={accord} onChange={e => setAccord(e.target.checked)} /> C’est ma voix, ou j’ai l’accord de la personne</label>
             <button type="button" className="ghost" onClick={() => { setVoix(""); setAccord(false); }}>Retirer la voix</button>
           </>}
-          <small>L’enregistrement est envoyé à Treblo pour créer la chanson.</small>
+          <small>L’enregistrement est envoyé à notre prestataire de création musicale.</small>
         </fieldset>
         <label className="check"><input type="checkbox" name="instrumental" /> Instrumental</label>
         <button className="primary wide" disabled={busy}>{busy ? "Envoi…" : "✓ Valider et générer la musique"}</button>
@@ -328,10 +436,12 @@ export default function Studio() {
           <button className="art" style={cover(s.task_id || s.prompt)} disabled={!s.song_url} onClick={() => play(s)} aria-label="Écouter">{s.song_url ? "▶" : "…"}</button>
           <div><strong>{s.prompt.slice(0, 60)}</strong><small>{s.status === "SUCCESS" ? "Prête" : s.status === "FAILURE" ? "Échec, crédit rendu" : "Composition en cours"}</small></div>
           {s.song_url && <a href={s.song_url} target="_blank" rel="noreferrer" aria-label="Télécharger">↓</a>}
+          {s.status === "SUCCESS" && <Offrir api={api} task={s.task_id} pour={s.prompt.match(/^Chanson dédiée à (.+?) :/)?.[1]} />}
         </div>)}</div>
         <p className="notice">{msg}</p>
       </div>}
       {view === "voix" && <Voices api={api} choisir={v => { setArtiste(v); go("creer"); }} />}
+      {view === "affiliation" && <Affiliation sb={sb} />}
       {view === "stats" && <div>
         <h2>Statistiques</h2>
         <div className="stats">{[["Chansons", songs.length], ["Prêtes", ready(songs).length],
@@ -339,15 +449,7 @@ export default function Studio() {
           ["Échecs", songs.filter(s => s.status === "FAILURE").length]].map(([l, n]) => <div className="panel" key={l}><strong>{n}</strong><small>{l}</small></div>)}</div>
         <p className="muted">Calculé sur vos 30 dernières créations.</p>
       </div>}
-      {view === "params" && <div>
-        <h2>Paramètres</h2>
-        <div className="panel menu">
-          <p><small className="muted">Compte</small><br />{email}</p>
-          <a className="ghost" href={WHATSAPP} target="_blank" rel="noopener noreferrer">💬 Aide WhatsApp</a>
-          <a className="ghost" href={APK}>⬇ Télécharger l’APK</a>
-          <button className="ghost" onClick={() => sb.auth.signOut()}>Déconnexion</button>
-        </div>
-      </div>}
+      {view === "params" && <Profil email={email} credits={credits} sons={songs.length} go={go} />}
     </section>}
     <audio ref={player} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => step(1)} />
     {connecte && <div className="bottom">
@@ -362,6 +464,6 @@ export default function Studio() {
         <button key={id} className={view === id ? "on" : ""} onClick={() => go(id)}><Icon n={id} />{l}</button>)}</nav>
     </div>}
     {!connecte && <a className="wa" href={WHATSAPP} target="_blank" rel="noopener noreferrer"><span aria-hidden="true">💬</span> Aide WhatsApp</a>}
-    {(!connecte || view === "params") && <footer>© TubeTop · Musique générée avec <a href="https://treblo.com" target="_blank" rel="noreferrer">Treblo</a></footer>}
+    {(!connecte || view === "params") && <footer>© TubeTop{view === "params" && <> · Musique générée avec <a href="https://treblo.com" target="_blank" rel="noreferrer">Treblo</a></>}</footer>}
   </main>;
 }
