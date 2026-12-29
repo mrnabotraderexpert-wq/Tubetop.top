@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 
-export type Voix = { id: string; nom: string; presentation: string; langues: string; genres: string; type_voix: string; tarif: number; demo?: string };
+export type Voix = { id: string; nom: string; presentation: string; langues: string; genres: string; type_voix: string; tarif: number; demo?: string; image?: string; tiktok?: string; youtube?: string };
 
 const b64 = (b: Blob) => new Promise<string>(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.readAsDataURL(b); });
 function wav(pcm: Float32Array, rate: number) {
@@ -13,11 +13,20 @@ function wav(pcm: Float32Array, rate: number) {
   pcm.forEach((x, i) => v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x)) * 32767, true));
   return new Blob([v.buffer], { type: "audio/wav" });
 }
+// Recadre la photo en carré de 400 px (JPEG léger).
+async function photo(f: File) {
+  const img = await createImageBitmap(f), c = document.createElement("canvas"), m = Math.min(img.width, img.height);
+  c.width = c.height = 400;
+  c.getContext("2d")!.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, 400, 400);
+  return c.toDataURL("image/jpeg", 0.85);
+}
+const rond = { width: 88, height: 88, borderRadius: "50%", objectFit: "cover" as const, display: "block", marginBottom: 8 };
+
 // Contrôle qualité, normalisation et extrait de démonstration.
 async function traiter(blob: Blob) {
   const ctx = new AudioContext(), src = await ctx.decodeAudioData(await blob.arrayBuffer());
   await ctx.close();
-  if (src.duration < 44) throw new Error("Il faut chanter pendant les 45 secondes.");
+  if (src.duration < 44) throw new Error("Il faut au moins 45 secondes de chant.");
   const rate = 22050, off = new OfflineAudioContext(1, Math.floor(Math.min(src.duration, 45) * rate), rate);
   const n = off.createBufferSource(), filtre = off.createBiquadFilter();
   n.buffer = src; filtre.type = "highpass"; filtre.frequency.value = 70; n.connect(filtre).connect(off.destination); n.start();
@@ -38,7 +47,7 @@ async function traiter(blob: Blob) {
 export default function Voices({ api, choisir }: { api: (b: object, fn?: string) => Promise<any>; choisir: (v: Voix) => void }) {
   const [d, setD] = useState<any>(null), [msg, setMsg] = useState(""), [filtre, setFiltre] = useState("");
   const [audio, setAudio] = useState<Awaited<ReturnType<typeof traiter>> | null>(null), [ecoute, setEcoute] = useState("");
-  const [sec, setSec] = useState(0), [busy, setBusy] = useState(false);
+  const [sec, setSec] = useState(0), [busy, setBusy] = useState(false), [image, setImage] = useState("");
   const rec = useRef<MediaRecorder | null>(null);
   const load = () => api({ action: "list" }, "voix").then(setD).catch(e => setMsg(e.message));
   useEffect(() => { load(); return () => { if (rec.current?.state === "recording") rec.current.stop(); }; }, []);
@@ -58,15 +67,35 @@ export default function Voices({ api, choisir }: { api: (b: object, fn?: string)
       rec.current = r; setAudio(null); setMsg(""); r.start(); setSec(0);
     } catch { setMsg("Autorisez le micro pour enregistrer."); }
   }
+  async function importer(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0]; e.target.value = "";
+    if (!f) return;
+    setAudio(null); setBusy(true); setMsg("Vérification du fichier…");
+    try {
+      if (f.size > 20e6) throw new Error("Fichier trop lourd (20 Mo maximum).");
+      const a = await traiter(f);
+      // Le serveur limite l'original à environ 3 Mo : au-delà, on envoie la version traitée.
+      setAudio({ ...a, original: f.size > 2.9e6 ? a.traite : f }); setEcoute(URL.createObjectURL(a.traite)); setMsg("Écoutez, puis publiez.");
+    } catch (x: any) { setMsg(x.name === "EncodingError" ? "Format audio illisible. Essayez un MP3 ou un WAV." : x.message); }
+    setBusy(false);
+  }
+  async function choisirImage(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    try { setImage(await photo(f)); setMsg(""); }
+    catch { setImage(""); setMsg("Image illisible. Choisissez une photo JPG ou PNG."); }
+  }
   async function envoyer(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget, f = Object.fromEntries(new FormData(form)) as Record<string, string>;
     if (!audio && !d.moi) return setMsg("Enregistrez d'abord votre voix.");
+    if (!image && !d.moi?.image) return setMsg("Ajoutez une photo pour votre voix.");
+    const img = image ? { image: image.split(",")[1] } : {};
     setBusy(true); setMsg("");
     try {
-      await api(audio ? { ...f, action: "save", accord: f.accord === "on", traite: await b64(audio.traite), demo: await b64(audio.demo), original: await b64(audio.original) }
-        : { ...f, action: "update", actif: f.actif === "on" }, "voix");
-      setAudio(null); setMsg("Profil enregistré."); await load();
+      await api(audio ? { ...f, ...img, action: "save", accord: f.accord === "on", traite: await b64(audio.traite), demo: await b64(audio.demo), original: await b64(audio.original) }
+        : { ...f, ...img, action: "update", actif: f.actif === "on" }, "voix");
+      setAudio(null); setImage(""); setMsg("Profil enregistré."); await load();
     } catch (x: any) { setMsg(x.message); }
     setBusy(false);
   }
@@ -85,16 +114,26 @@ export default function Voices({ api, choisir }: { api: (b: object, fn?: string)
     <label>Filtrer par langue, genre ou type de voix<input value={filtre} onChange={e => setFiltre(e.target.value)} /></label>
     {!liste.length && <p>Aucune voix trouvée.</p>}
     {liste.map(v => <div className="panel" key={v.id}>
+      {v.image && <img src={v.image} alt={v.nom} style={rond} />}
       <strong>{v.nom}</strong><p className="muted">{[v.langues, v.genres, v.type_voix].filter(Boolean).join(", ")}</p><p>{v.presentation}</p>
       {v.demo && <audio controls controlsList="nodownload" src={v.demo} />}
+      {(v.tiktok || v.youtube) && <p>
+        {v.tiktok && <a href={v.tiktok} target="_blank" rel="noopener noreferrer">TikTok</a>}{v.tiktok && v.youtube && " · "}
+        {v.youtube && <a href={v.youtube} target="_blank" rel="noopener noreferrer">YouTube</a>}
+      </p>}
       <button className="primary wide" onClick={() => choisir(v)}>Utiliser cette voix ({v.tarif} crédits)</button>
     </div>)}
     <h2>{d.moi ? "Ma voix" : "Devenir artiste"}</h2>
     <form className="panel" onSubmit={envoyer}>
+      {(image || m.image) && <img src={image || m.image} alt="Votre photo" style={rond} />}
+      <label>Photo affichée sur votre voix<input type="file" accept="image/*" onChange={choisirImage} /></label>
       {champ("nom", "Nom d’artiste")}{champ("presentation", "Présentation")}{champ("langues", "Langues")}{champ("genres", "Genres musicaux")}{champ("type_voix", "Type de voix")}
+      <label>Lien TikTok (facultatif)<input name="tiktok" inputMode="url" defaultValue={m.tiktok || ""} maxLength={200} /></label>
+      <label>Lien YouTube (facultatif)<input name="youtube" inputMode="url" defaultValue={m.youtube || ""} maxLength={200} /></label>
       <label>Tarif en crédits (2 à 5)<input name="tarif" type="number" min={2} max={5} defaultValue={m.tarif || 2} /></label>
       {d.moi && <label className="check"><input type="checkbox" name="actif" defaultChecked={m.actif} /> Ma voix est active</label>}
       <button type="button" className="ghost" onClick={record}>{sec ? `■ Arrêter (${sec} / 45 s)` : d.moi ? "● Réenregistrer 45 secondes" : "● Enregistrer 45 secondes"}</button>
+      <label>Ou envoyer un fichier audio (voix seule, 45 secondes minimum)<input type="file" accept="audio/*" disabled={busy || !!sec} onChange={importer} /></label>
       {audio && <><audio controls src={ecoute} /><label className="check"><input type="checkbox" name="accord" required /> {d.consentement}</label></>}
       <button className="primary wide" disabled={busy || !!sec}>{busy ? "Envoi…" : audio ? "Publier ma voix" : "Enregistrer les modifications"}</button>
     </form>
