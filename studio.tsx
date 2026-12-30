@@ -83,7 +83,32 @@ const dedicace = (nom?: string) => nom?.trim() ? `Chanson dédiée à ${nom.trim
 
 function Profil({ email, credits, sons, go }: { email: string | null; credits: number; sons: number; go: (v: string) => void }) {
   const [p, setP] = useState<any>(null), [note, setNote] = useState("");
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const photoInput = useRef<HTMLInputElement>(null);
   useEffect(() => { sb.auth.getUser().then(({ data }) => setP(data.user?.user_metadata || {})); }, []);
+
+  async function changerPhoto(file?: File) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { setNote("Choisissez une image (JPG, PNG ou WEBP)."); return; }
+    if (file.size > 5 * 1024 * 1024) { setNote("Image trop volumineuse : 5 Mo maximum."); return; }
+    setPhotoBusy(true); setNote("");
+    try {
+      const { data: auth, error: authError } = await sb.auth.getUser();
+      if (authError || !auth.user) throw new Error("Reconnectez-vous puis réessayez.");
+      const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+      const path = `${auth.user.id}/profile.${ext}`;
+      const { error: uploadError } = await sb.storage.from("avatars").upload(path, file, { upsert: true, contentType: file.type, cacheControl: "3600" });
+      if (uploadError) throw uploadError;
+      const { data: urlData } = sb.storage.from("avatars").getPublicUrl(path);
+      const avatar_url = `${urlData.publicUrl}?v=${Date.now()}`;
+      const { error: updateError } = await sb.auth.updateUser({ data: { avatar_url } });
+      if (updateError) throw updateError;
+      setP((current: any) => ({ ...(current || {}), avatar_url }));
+      setNote("Photo de profil mise à jour.");
+    } catch (error: any) {
+      setNote(error?.message?.includes("Bucket not found") ? "Stockage des photos non configuré : appliquez la migration avatars." : (error?.message || "Envoi impossible. Réessayez."));
+    } finally { setPhotoBusy(false); if (photoInput.current) photoInput.current.value = ""; }
+  }
 
   async function enregistrer(e: any) {
     e.preventDefault();
@@ -104,7 +129,12 @@ function Profil({ email, credits, sons, go }: { email: string | null; credits: n
   return <div>
     <h2>Mon profil</h2>
     <div className="panel" style={{ textAlign: "center" }}>
-      <div style={rond}>{(p.nom || email || "?").charAt(0).toUpperCase()}</div>
+      <div className="profile-avatar-wrap">
+        {p.avatar_url ? <img className="profile-avatar" src={p.avatar_url} alt="Photo de profil" /> : <div style={rond}>{(p.nom || email || "?").charAt(0).toUpperCase()}</div>}
+        <button type="button" className="avatar-edit" onClick={() => photoInput.current?.click()} disabled={photoBusy} aria-label="Importer une photo de profil">{photoBusy ? "…" : "＋"}</button>
+      </div>
+      <input ref={photoInput} className="avatar-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e => changerPhoto(e.target.files?.[0])} />
+      <button type="button" className="avatar-action" onClick={() => photoInput.current?.click()} disabled={photoBusy}>{photoBusy ? "Envoi de la photo…" : p.avatar_url ? "Modifier ma photo" : "Ajouter une photo de profil"}</button>
       <strong>{p.nom || "Ajoutez votre nom"}</strong>
       <p className="muted">{email}</p>
       <p>{credits} crédits · {sons} chanson(s)</p>

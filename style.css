@@ -119,3 +119,31 @@ main.app{padding:0 14px 170px;max-width:520px}
 
 .history-item { flex-wrap: wrap; }
 .history-item > .panel, .history-item > .ghost { flex-basis: 100%; }
+
+/* TubeTop 2027 — Fusion 3D : couche visuelle progressive, sans toucher aux flux métier */
+:root{--tt-bg:#070707;--tt-panel:#111316;--tt-line:rgba(210,216,226,.13);--tt-metal:#c8cbd0;--tt-text:#f5f6f8;--tt-muted:#969ba5}
+body{background:radial-gradient(ellipse at 50% -180px,rgba(190,198,210,.13),transparent 58%),#070707;color:var(--tt-text)}
+header{background:rgba(7,7,7,.88);backdrop-filter:blur(18px);border-bottom:1px solid var(--tt-line)}
+.brandmark{border-color:#aeb4bd;box-shadow:0 5px 20px #000, inset 0 0 18px #ffffff18}
+.panel,.card,.tile,.mini,.tabbar,.solde,.roue{background:linear-gradient(145deg,rgba(30,33,38,.94),rgba(12,13,15,.98));border-color:var(--tt-line);box-shadow:0 12px 32px #0008,inset 0 1px #ffffff0b}
+.panel{border-radius:20px}
+.tile,.card{transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease}
+.tile:hover,.card:hover{transform:translateY(-2px);border-color:#aeb4bd55;box-shadow:0 18px 38px #0009,inset 0 1px #ffffff12}
+input,textarea,select{background:#0b0c0e;border-color:#353940;color:#f5f6f8}
+input:focus,textarea:focus,select:focus{border-color:#aeb4bd;box-shadow:0 0 0 3px #c8cbd018}
+.primary{background:linear-gradient(115deg,#f4f5f6,#aeb4bd 52%,#e4e6e9);color:#101114;border:1px solid #fff9;box-shadow:0 9px 26px #0008,inset 0 1px #fff}
+.ghost{background:linear-gradient(145deg,#1a1c20,#101114);border:1px solid #ffffff1c;color:#e7e9ed}
+.create{background:linear-gradient(145deg,#1b1e23,#0d0e10) padding-box,linear-gradient(120deg,#e2e5e9,#555b65,#b8bec7) border-box;box-shadow:0 18px 38px #0009,inset 0 1px #ffffff12}
+.create .ic,.tabbar .ic,.solde .ic{fill:#d7dbe1}
+.wave{background:linear-gradient(145deg,#111316,#08090a);border-color:#343941}.wave i,.wave i:nth-child(n+29){background:linear-gradient(180deg,#eef0f3,#777e89)}
+.dock,.bottom{background:rgba(7,7,7,.94);backdrop-filter:blur(20px);border-color:#ffffff18}
+.tabbar .on{color:#fff;border-bottom-color:#c8cbd0}.tabbar .on .ic{fill:#fff}
+.solde,.roue{border-color:#ffffff20;background:linear-gradient(145deg,#1d2025,#0d0e10)}
+.solde small{color:#aeb4bd}
+.profile-avatar-wrap{position:relative;width:104px;height:104px;margin:0 auto 10px}
+.profile-avatar{width:104px;height:104px;display:block;border-radius:50%;object-fit:cover;border:2px solid #d5d9df;box-shadow:0 8px 28px #000,inset 0 0 0 1px #fff}
+.avatar-edit{position:absolute;right:0;bottom:0;width:34px;height:34px;border-radius:50%;border:2px solid #111;background:linear-gradient(145deg,#f2f3f5,#9299a3);color:#111;font-size:24px;line-height:1;cursor:pointer}
+.avatar-edit:disabled,.avatar-action:disabled{opacity:.6;cursor:wait}
+.avatar-file{display:none!important}
+.avatar-action{display:block;margin:0 auto 16px;padding:9px 15px;border:1px solid #ffffff30;border-radius:999px;background:#ffffff0b;color:#e8eaee;font:600 12px 'DM Sans';cursor:pointer}
+@media(prefers-reduced-motion:reduce){.tile,.card{transition:none}}
