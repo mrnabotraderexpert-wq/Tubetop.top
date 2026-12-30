@@ -22,6 +22,40 @@ async function photo(f: File) {
 }
 const rond = { width: 88, height: 88, borderRadius: "50%", objectFit: "cover" as const, display: "block", marginBottom: 8 };
 
+// Traitement « studio », gratuit, fait dans le téléphone.
+export async function ameliorer(pcm: Float32Array, rate: number) {
+  const off = new OfflineAudioContext(1, pcm.length, rate);
+  const src = off.createBufferSource(), buf = off.createBuffer(1, pcm.length, rate);
+  buf.getChannelData(0).set(pcm); src.buffer = buf;
+  const filtre = (type: BiquadFilterType, f: number, gain = 0) => {
+    const x = off.createBiquadFilter(); x.type = type; x.frequency.value = f; x.gain.value = gain; return x;
+  };
+  const comp = off.createDynamicsCompressor();
+  comp.threshold.value = -20; comp.knee.value = 12; comp.ratio.value = 3; comp.attack.value = 0.005; comp.release.value = 0.2;
+  src.connect(filtre("highpass", 80))      // grondements
+    .connect(filtre("peaking", 300, -3))   // effet « boîte »
+    .connect(filtre("peaking", 3500, 3))   // clarté de la voix
+    .connect(comp).connect(off.destination);
+  src.start();
+  const out = (await off.startRendering()).getChannelData(0);
+
+  // Baisse le souffle entre les phrases.
+  const pas = Math.round(rate / 100), niveaux: number[] = [];
+  for (let i = 0; i < out.length; i += pas) {
+    const b = out.subarray(i, i + pas);
+    niveaux.push(Math.sqrt(b.reduce((s, x) => s + x * x, 0) / b.length));
+  }
+  const tri = [...niveaux].sort((a, b) => a - b);
+  const seuil = Math.min(tri[Math.floor(tri.length * 0.1)] * 2, tri[Math.floor(tri.length * 0.9)] * 0.15);
+  let g = 1, crete = 0;
+  for (let i = 0; i < out.length; i++) {
+    const but = niveaux[Math.floor(i / pas)] < seuil ? 0.3 : 1;
+    g += (but - g) * (but > g ? 0.02 : 0.001); // ouverture rapide, fermeture douce
+    out[i] *= g; crete = Math.max(crete, Math.abs(out[i]));
+  }
+  return crete ? out.map(x => x * 0.9 / crete) : out;
+}
+
 // Contrôle qualité, normalisation et extrait de démonstration.
 async function traiter(blob: Blob) {
   const ctx = new AudioContext(), src = await ctx.decodeAudioData(await blob.arrayBuffer());
@@ -40,11 +74,11 @@ async function traiter(blob: Blob) {
   if (peak < 0.05) throw new Error("Voix trop faible. Rapprochez le téléphone et recommencez.");
   if (satures > pcm.length / 200) throw new Error("Voix saturée. Éloignez un peu le téléphone et recommencez.");
   if (silences > pcm.length / 2205 * 0.4) throw new Error("Trop de silences. Recommencez en chantant plus continûment.");
-  const out = pcm.map(x => x * 0.9 / peak);
+  const out = await ameliorer(pcm, rate);
   return { traite: wav(out, rate), demo: wav(out.slice(0, rate * 10), rate), original: blob };
 }
 
-export default function Voices({ api, choisir }: { api: (b: object, fn?: string) => Promise<any>; choisir: (v: Voix) => void }) {
+export default function Voices({ api, choisir, espace }: { espace?: boolean; api: (b: object, fn?: string) => Promise<any>; choisir: (v: Voix) => void }) {
   const [d, setD] = useState<any>(null), [msg, setMsg] = useState(""), [filtre, setFiltre] = useState("");
   const [audio, setAudio] = useState<Awaited<ReturnType<typeof traiter>> | null>(null), [ecoute, setEcoute] = useState("");
   const [sec, setSec] = useState(0), [busy, setBusy] = useState(false), [image, setImage] = useState("");
@@ -110,6 +144,7 @@ export default function Voices({ api, choisir }: { api: (b: object, fn?: string)
   const liste = (d.voix as Voix[]).filter(v => `${v.nom} ${v.langues} ${v.genres} ${v.type_voix}`.toLowerCase().includes(filtre.toLowerCase()));
 
   return <div>
+    {!espace && <>
     <h2>Voix d’artistes</h2>
     <label>Filtrer par langue, genre ou type de voix<input value={filtre} onChange={e => setFiltre(e.target.value)} /></label>
     {!liste.length && <p>Aucune voix trouvée.</p>}
@@ -123,7 +158,9 @@ export default function Voices({ api, choisir }: { api: (b: object, fn?: string)
       </p>}
       <button className="primary wide" onClick={() => choisir(v)}>Utiliser cette voix ({v.tarif} crédits)</button>
     </div>)}
-    <h2>{d.moi ? "Ma voix" : "Devenir artiste"}</h2>
+    </>}
+    {espace && <>
+    <h2>{d.moi ? "Espace Artiste" : "Devenir artiste"}</h2>
     <form className="panel" onSubmit={envoyer}>
       {(image || m.image) && <img src={image || m.image} alt="Votre photo" style={rond} />}
       <label>Photo affichée sur votre voix<input type="file" accept="image/*" onChange={choisirImage} /></label>
@@ -143,6 +180,7 @@ export default function Voices({ api, choisir }: { api: (b: object, fn?: string)
       <button className="ghost">Demander le retrait</button>
       {(d.retraits || []).map((r: any) => <p className="muted" key={r.created_at}>{r.montant} FCFA : {r.statut}</p>)}
     </form>}
+    </>}
     <p className="notice">{msg}</p>
   </div>;
 }

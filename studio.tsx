@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
-import Voices, { type Voix } from "./voix";
+import Voices, { ameliorer, type Voix } from "./voix";
 
 // Lu avant la création du client, qui efface ensuite l'adresse.
 const lienRecuperation = typeof window !== "undefined" && window.location.hash.includes("type=recovery");
@@ -22,13 +22,6 @@ async function api(body: object, fn = "music") {
   return data;
 }
 
-// Pochette dessinée à partir de l'identifiant : unique et gratuite.
-const cover = (id: string) => {
-  let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  const a = 190 + h % 140, b = 190 + (h >> 8) % 140;
-  return { background: `radial-gradient(circle at ${20 + h % 60}% ${20 + (h >> 4) % 60}%, hsl(${a} 95% 68%), transparent 55%), linear-gradient(${h % 360}deg, hsl(${b} 75% 38%), #0b0826)` };
-};
-
 // Treblo n'accepte pas le format du navigateur : on convertit en WAV mono, puis en base64.
 async function toWav(blob: Blob) {
   const ctx = new AudioContext();
@@ -37,7 +30,7 @@ async function toWav(blob: Blob) {
   if (src.duration < 10) throw new Error("Enregistrez au moins 10 secondes.");
   const rate = 22050, off = new OfflineAudioContext(1, Math.floor(Math.min(src.duration, 75) * rate), rate);
   const node = off.createBufferSource(); node.buffer = src; node.connect(off.destination); node.start();
-  const pcm = (await off.startRendering()).getChannelData(0);
+  const pcm = await ameliorer((await off.startRendering()).getChannelData(0), rate);
   const v = new DataView(new ArrayBuffer(44 + pcm.length * 2));
   const txt = (o: number, t: string) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
   txt(0, "RIFF"); v.setUint32(4, 36 + pcm.length * 2, true); txt(8, "WAVEfmt ");
@@ -62,6 +55,59 @@ const ICONS: Record<string, string> = {
   couronne: "M3 7l5 4 4-7 4 7 5-4-2 12H5z",
   pieces: "M15 2c3.900 0 7 1.100 7 2.500S18.900 7 15 7 8 5.900 8 4.500 11.100 2 15 2zM8 7c1.500 1.200 4 1.800 7 1.800s5.500-.6 7-1.800v3c0 1.400-3.100 2.500-7 2.500S8 11.400 8 10zM9 12c3.900 0 7 1.100 7 2.500S12.900 17 9 17s-7-1.100-7-2.500S5.100 12 9 12zM2 17c1.500 1.200 4 1.800 7 1.800s5.500-.6 7-1.800v2.500C16 20.900 12.900 22 9 22s-7-1.100-7-2.500z",
 };
+Object.assign(ICONS, {
+  wallet: "M4 4h13a2 2 0 0 1 2 2v1h1a2 2 0 0 1 2 2v2h-6a3.5 3.5 0 0 0 0 7h6v1a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
+  micro: "M17 2a5 5 0 0 1 3.5 8.500L15 16l-7-7 5.500-5.500A5 5 0 0 1 17 2zM7 10l7 7-3 1.500-3 3.500-4-1-1-4 3.500-3z",
+  gens: "M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM5 7a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM19 7a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM6 21c0-5 2.500-8 6-8s6 3 6 8zM0 19c0-3.500 2-5 6-5-1.500 1.500-2 3-2 5zM24 19c0-3.500-2-5-6-5 1.500 1.500 2 3 2 5z",
+  cadeau: "M7.500 2C10 2 11.500 4 12 6c.5-2 2-4 4.500-4a3 3 0 0 1 2 5H22v5H13V7h-2v5H2V7h3.500a3 3 0 0 1 2-5zM3 14h8v8H3zM13 14h8v8h-8z",
+  roue: "M10 1h4l.6 3 1.900.8 2.600-1.700 2.800 2.800-1.700 2.600.8 1.900 3 .6v4l-3 .6-.8 1.900 1.700 2.600-2.800 2.800-2.600-1.700-1.900.8-.6 3h-4l-.6-3-1.900-.8-2.600 1.700-2.800-2.800 1.700-2.600-.8-1.900-3-.6v-4l3-.6.8-1.900-1.700-2.600 2.800-2.800 2.600 1.700 1.900-.8zM12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z",
+  cloche: "M12 2a7 7 0 0 1 7 7v5l2 3v1H3v-1l2-3V9a7 7 0 0 1 7-7zm-3 18h6a3 3 0 0 1-6 0z",
+});
+const Logo = () => <span className="logo" aria-hidden="true">{[35, 65, 100, 50, 80, 30].map((h, i) => <i key={i} style={{ height: h + "%", animationDelay: i * -0.18 + "s" }} />)}</span>;
+
+// Pochette propre à chaque chanson : image de base et teinte tirées de son identifiant.
+const pochette = (id: string) => {
+  let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return { src: `/p${1 + h % 3}.webp`, style: { filter: `hue-rotate(${(h >>> 3) % 360}deg)` } };
+};
+
+// Titre et genre tirés de la demande envoyée à l'IA.
+const titreDe = (p: string) => p.replace(/^Chanson dédiée à .+? : .+?son prénom dans le refrain\. /, "").split(". ")[0].slice(0, 40) || "Ma chanson";
+const genreDe = (p: string) => p.match(/Genre: ([^.]+)/)?.[1] || "";
+
+// Recadre la photo en carré de 320 px avant l'envoi, puis l'enregistre sur le compte.
+async function envoyerPhoto(fichier: File) {
+  if (!fichier.type.startsWith("image/") || fichier.size > 10e6) throw new Error("Choisissez une image de moins de 10 Mo.");
+  const img = await createImageBitmap(fichier), c = Math.min(img.width, img.height), toile = document.createElement("canvas");
+  toile.width = toile.height = 320;
+  toile.getContext("2d")!.drawImage(img, (img.width - c) / 2, (img.height - c) / 2, c, c, 0, 0, 320, 320);
+  const blob = await new Promise<Blob>((ok, non) => toile.toBlob(b => b ? ok(b) : non(new Error("Image illisible.")), "image/jpeg", 0.85));
+  const { data } = await sb.auth.getUser();
+  if (!data.user) throw new Error("Reconnectez-vous.");
+  const chemin = data.user.id + "/photo.jpg";
+  const { error } = await sb.storage.from("avatars").upload(chemin, blob, { upsert: true, contentType: "image/jpeg" });
+  if (error) throw new Error("Photo non envoyée : " + error.message);
+  const url = sb.storage.from("avatars").getPublicUrl(chemin).data.publicUrl + "?v=" + Date.now();
+  const maj = await sb.auth.updateUser({ data: { avatar: url } });
+  if (maj.error) throw new Error("Photo non enregistrée.");
+  return url;
+}
+
+function Photo({ url, fin }: { url?: string; fin: (note: string, url?: string) => void }) {
+  const [envoi, setEnvoi] = useState(false);
+  return <label className="photo">
+    {url ? <img src={url} alt="Ma photo de profil" /> : <Icon n="params" />}
+    <b aria-hidden="true">+</b>
+    <span>{envoi ? "Envoi…" : url ? "Changer la photo" : "Ajouter une photo de profil"}</span>
+    <input type="file" accept="image/*" disabled={envoi} onChange={async e => {
+      const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
+      setEnvoi(true);
+      try { fin("Photo mise à jour.", await envoyerPhoto(f)); } catch (err: any) { fin(err.message); }
+      setEnvoi(false);
+    }} />
+  </label>;
+}
+
 const Icon = ({ n }: { n: string }) => <svg className={"ic ic-" + n} viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[n]} /></svg>;
 const Roue = () => <svg className="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="7" strokeWidth="3.500" /><circle cx="12" cy="12" r="10" strokeWidth="3" strokeDasharray="3.500 4.350" /></svg>;
 const Onde = () => <div className="wave" aria-hidden="true">{Array.from({ length: 56 }, (_, n) => <i key={n} style={{ height: 12 + Math.abs(Math.sin(n * 0.7) * Math.cos(n * 0.23)) * 88 + "%" }} />)}</div>;
@@ -83,32 +129,7 @@ const dedicace = (nom?: string) => nom?.trim() ? `Chanson dédiée à ${nom.trim
 
 function Profil({ email, credits, sons, go }: { email: string | null; credits: number; sons: number; go: (v: string) => void }) {
   const [p, setP] = useState<any>(null), [note, setNote] = useState("");
-  const [photoBusy, setPhotoBusy] = useState(false);
-  const photoInput = useRef<HTMLInputElement>(null);
   useEffect(() => { sb.auth.getUser().then(({ data }) => setP(data.user?.user_metadata || {})); }, []);
-
-  async function changerPhoto(file?: File) {
-    if (!file) return;
-    if (!file.type.startsWith("image/")) { setNote("Choisissez une image (JPG, PNG ou WEBP)."); return; }
-    if (file.size > 5 * 1024 * 1024) { setNote("Image trop volumineuse : 5 Mo maximum."); return; }
-    setPhotoBusy(true); setNote("");
-    try {
-      const { data: auth, error: authError } = await sb.auth.getUser();
-      if (authError || !auth.user) throw new Error("Reconnectez-vous puis réessayez.");
-      const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
-      const path = `${auth.user.id}/profile.${ext}`;
-      const { error: uploadError } = await sb.storage.from("avatars").upload(path, file, { upsert: true, contentType: file.type, cacheControl: "3600" });
-      if (uploadError) throw uploadError;
-      const { data: urlData } = sb.storage.from("avatars").getPublicUrl(path);
-      const avatar_url = `${urlData.publicUrl}?v=${Date.now()}`;
-      const { error: updateError } = await sb.auth.updateUser({ data: { avatar_url } });
-      if (updateError) throw updateError;
-      setP((current: any) => ({ ...(current || {}), avatar_url }));
-      setNote("Photo de profil mise à jour.");
-    } catch (error: any) {
-      setNote(error?.message?.includes("Bucket not found") ? "Stockage des photos non configuré : appliquez la migration avatars." : (error?.message || "Envoi impossible. Réessayez."));
-    } finally { setPhotoBusy(false); if (photoInput.current) photoInput.current.value = ""; }
-  }
 
   async function enregistrer(e: any) {
     e.preventDefault();
@@ -122,46 +143,49 @@ function Profil({ email, credits, sons, go }: { email: string | null; credits: n
     if (!error) form.reset();
     setNote(error ? "Mot de passe non modifié : " + error.message : "Mot de passe modifié.");
   }
-  const rond = { width: 72, height: 72, borderRadius: "50%", margin: "0 auto 8px", display: "grid", placeItems: "center", fontSize: 30, fontWeight: 700, color: "#fff", background: "linear-gradient(135deg,#a24bff,#2ed3f7)" };
   if (!p) return <p className="notice">Chargement…</p>;
   const champ = (name: string, label: string, type = "text") => <label>{label}<input name={name} type={type} defaultValue={p[name] || ""} maxLength={80} /></label>;
 
-  return <div>
+  return <div className="profil">
     <h2>Mon profil</h2>
     <div className="panel" style={{ textAlign: "center" }}>
-      <div className="profile-avatar-wrap">
-        {p.avatar_url ? <img className="profile-avatar" src={p.avatar_url} alt="Photo de profil" /> : <div style={rond}>{(p.nom || email || "?").charAt(0).toUpperCase()}</div>}
-        <button type="button" className="avatar-edit" onClick={() => photoInput.current?.click()} disabled={photoBusy} aria-label="Importer une photo de profil">{photoBusy ? "…" : "＋"}</button>
-      </div>
-      <input ref={photoInput} className="avatar-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e => changerPhoto(e.target.files?.[0])} />
-      <button type="button" className="avatar-action" onClick={() => photoInput.current?.click()} disabled={photoBusy}>{photoBusy ? "Envoi de la photo…" : p.avatar_url ? "Modifier ma photo" : "Ajouter une photo de profil"}</button>
+      <Photo url={p.avatar} fin={(n, url) => { setNote(n); if (url) setP({ ...p, avatar: url }); }} />
+      <p className="notice" role="status">{note}</p>
       <strong>{p.nom || "Ajoutez votre nom"}</strong>
       <p className="muted">{email}</p>
       <p>{credits} crédits · {sons} chanson(s)</p>
     </div>
-    <form className="panel" onSubmit={enregistrer}>
-      <h3>Informations personnelles</h3>
+    <details className="panel">
+      <summary>Informations personnelles</summary>
+      <form onSubmit={enregistrer}>
       {champ("nom", "Nom complet")}{champ("telephone", "Téléphone", "tel")}{champ("ville", "Ville")}
       <button className="primary wide">Enregistrer</button>
     </form>
-    <div className="panel menu">
-      <h3>Mon activité</h3>
+    </details>
+    <details className="panel" open>
+      <summary>Mon activité</summary>
+      <div className="menu">
       <button className="ghost" onClick={() => go("sons")}>🎵 Mes sons</button>
-      <button className="ghost" onClick={() => go("voix")}>🎙️ Ma voix d’artiste</button>
+      <button className="ghost" onClick={() => go("artiste")}>🎙️ Ma voix d’artiste</button>
       <button className="ghost" onClick={() => go("credits")}>💳 Recharger mes crédits</button>
     </div>
-    <form className="panel" onSubmit={securiser}>
-      <h3>Sécurité</h3>
+    </details>
+    <details className="panel">
+      <summary>Sécurité</summary>
+      <form onSubmit={securiser}>
       <label>Nouveau mot de passe<input name="password" type="password" minLength={6} autoComplete="new-password" required /></label>
       <button className="ghost">Changer le mot de passe</button>
     </form>
+    </details>
     <p className="notice">{note}</p>
-    <div className="panel menu">
-      <h3>Aide et application</h3>
+    <details className="panel">
+      <summary>Aide et application</summary>
+      <div className="menu">
       <a className="ghost" href={WHATSAPP} target="_blank" rel="noopener noreferrer">💬 Aide WhatsApp</a>
       <a className="ghost" href={APK}>⬇ Télécharger l’APK</a>
       <button className="ghost" onClick={() => sb.auth.signOut()}>Déconnexion</button>
     </div>
+    </details>
   </div>;
 }
 
@@ -184,7 +208,7 @@ function Studio() {
   async function record() {
     if (recording) return rec.current?.stop();
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { noiseSuppression: true, echoCancellation: true } });
       const r = new MediaRecorder(stream), parts: Blob[] = [];
       r.ondataavailable = e => parts.push(e.data);
       const timer = setTimeout(() => r.state === "recording" && r.stop(), 45000);
@@ -225,6 +249,10 @@ function Studio() {
       if (email && garde && Date.now() - garde.t < 30 * 864e5) sb.rpc("affi_lier", { p_code: garde.code }).then(() => {});
     } catch { /* stockage indisponible */ }
   }, [email]);
+  const [meta, setMeta] = useState<any>({});
+  const [durees, setDurees] = useState<Record<string, string>>({});
+  const [vus, setVus] = useState<string[]>([]);
+  useEffect(() => { try { setVus(JSON.parse(localStorage.getItem("vus") || "[]")); } catch { /* stockage indisponible */ } }, []);
   const [mode, setMode] = useState("login");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -258,7 +286,7 @@ function Studio() {
     setSongs((data as Song[]) || []);
   };
   useEffect(() => {
-    const { data } = sb.auth.onAuthStateChange((ev, s) => { if (ev === "PASSWORD_RECOVERY") setRecovery(true); setEmail(s?.user.email ?? null); });
+    const { data } = sb.auth.onAuthStateChange((ev, s) => { if (ev === "PASSWORD_RECOVERY") setRecovery(true); setEmail(s?.user.email ?? null); setMeta(s?.user.user_metadata || {}); });
     return () => data.subscription.unsubscribe();
   }, []);
   useEffect(() => { if (email) load(); else { setSongs([]); setCurrent(null); setView("accueil"); setCredits(0); setOffert(false); player.current?.pause(); } }, [email]);
@@ -371,18 +399,24 @@ function Studio() {
   const derniere = songs[0];
   const etat = (s: Song) => s.status === "SUCCESS" ? "Prête" : s.status === "FAILURE" ? "Échec, crédit rendu" : "Composition en cours";
   const solde = credits.toLocaleString("fr-FR");
-  const tuile = (v: string, icone: string, titre: string, texte: string) =>
-    <button className="tile" onClick={() => go(v)}><Icon n={icone} /><span><strong>{titre}</strong><small>{texte}</small></span><b>›</b></button>;
+  const tuile = (v: string, icone: string, titre: string) =>
+    <button className={"tile t-" + icone} onClick={() => go(v)}><Icon n={icone} /><strong>{titre}</strong></button>;
+  const nouvelles = songs.filter(s => s.status === "SUCCESS" && !vus.includes(s.task_id));
+  const ouvrirAlertes = () => {
+    go("alertes");
+    const ids = songs.filter(s => s.status === "SUCCESS").map(s => s.task_id);
+    setVus(ids); try { localStorage.setItem("vus", JSON.stringify(ids)); } catch { /* stockage indisponible */ }
+  };
 
   return <main className={connecte ? "app" : ""}>
     <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
       <linearGradient id="neon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#d34bff" /><stop offset="1" stopColor="#4a3cff" /></linearGradient>
       <linearGradient id="or" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffe45c" /><stop offset="1" stopColor="#f29d0b" /></linearGradient>
     </svg>
-    <header><span className="brand"><span className="brandmark">T</span><span>TubeTop</span></span>
+    <header><span className="brand"><Logo /><span><span className="nom">Tube<em>Top</em></span><small>Studio Musical IA</small></span></span>
       {connecte && <div className="actions">
-        <button className="solde" onClick={() => go("credits")}><Icon n="credits" /><span><strong>{solde} crédit{credits > 1 ? "s" : ""}</strong><small>● Compte actif</small></span></button>
-        <button className="roue" onClick={() => go("params")} aria-label="Paramètres"><Roue /></button>
+        <button className="cloche" onClick={ouvrirAlertes} aria-label={"Notifications : " + nouvelles.length}><Icon n="cloche" />{nouvelles.length > 0 && <b>{nouvelles.length}</b>}</button>
+        <button className="avatar" onClick={() => go("params")} aria-label="Mon profil">{meta.avatar ? <img src={meta.avatar} alt="" /> : <Icon n="params" />}</button>
       </div>}</header>
     {!connecte && <div className="deck">
       <Onde />
@@ -402,24 +436,40 @@ function Studio() {
       {mode === "login" && <button type="button" className="ghost" disabled={busy} onClick={e => oublie(e.currentTarget.form!)}>Mot de passe oublié ?</button>}<p className="notice">{msg}</p>
     </form> : <section className="studio">
       {view === "accueil" && <div className="home">
-        <Onde />
-        <div className="card">
-          <button className="card-head" onClick={() => go("sons")}><Icon n="couronne" /><strong>Mes créations</strong><span>Voir tout ›</span></button>
-          <button className="card-row" onClick={() => { if (derniere?.song_url) play(derniere); else go(derniere ? "sons" : "creer"); }}>
-            <i>{derniere?.song_url ? "▶" : <Icon n="sons" />}</i>
-            <span><strong>{derniere ? derniere.prompt.slice(0, 40) : "Aucune chanson pour le moment"}</strong><small>{derniere ? etat(derniere) : "Créez votre première chanson maintenant !"}</small></span><b>›</b>
-          </button>
+        <div className="hero-card">
+          <div className="egal" aria-hidden="true">{Array.from({ length: 40 }, (_, n) => <i key={n} style={{ height: 18 + Math.abs(Math.sin(n * 0.55) * Math.cos(n * 0.19)) * 62 + (n > 33 ? 20 : 0) + "%", animationDelay: n * -0.13 + "s" }} />)}</div>
+          <img className="casque" src="/casque.webp" alt="" />
+          <h1>Bonjour, {meta.nom || email?.split("@")[0]} <span>👋</span></h1>
+          <p>Créez, chantez et partagez vos musiques avec l’IA</p>
+          <button className="bourse" onClick={() => go("credits")}><Icon n="pieces" /><span>Mes crédits<strong>{solde}</strong></span><b>+</b></button>
         </div>
+        <button className="create" onClick={() => go("creer")}><Icon n="sons" /><span><strong>Créer ma musique</strong><small>{offert ? "🎁 1 chanson offerte" : "Générez une chanson avec l’IA"}</small></span><b>›</b></button>
         <div className="tiles">
-          {tuile("sons", "sons", "Mes sons", "Votre bibliothèque")}
-          {tuile("credits", "pieces", "Crédits", "Solde et rechargement")}
-          {tuile("voix", "sons", "Voix d’artistes", "Chanter ou prêter sa voix")}
-          {tuile("stats", "stats", "Statistiques", "Vos créations")}
-          {tuile("affiliation", "credits", "Affiliation", "Gagnez des commissions")}
-          {tuile("params", "params", "Paramètres", "Profil et compte")}
+          {tuile("sons", "sons", "Mes sons")}
+          {tuile("credits", "wallet", "Crédits")}
+          {tuile("voix", "micro", "Voix d’artistes")}
+          {tuile("affiliation", "gens", "Affiliation")}
+          {tuile("stats", "stats", "Statistiques")}
+          {tuile("cadeaux", "cadeau", "Cadeaux")}
+          {tuile("artiste", "couronne", "Espace Artiste")}
+          {tuile("params", "roue", "Paramètres")}
         </div>
-        <button className="create" onClick={() => go("creer")}><Icon n="creer" /><span><strong>Créer</strong><small>{offert ? "🎁 1 chanson offerte" : "Générer votre musique"}</small></span><b>›</b></button>
+        <div className="titre"><h2>Mes dernières créations</h2><button onClick={() => go("sons")}>Voir tout ›</button></div>
+        {songs.length === 0 && <button className="row vide" onClick={() => go("creer")}>Aucune chanson. Créez la première ›</button>}
+        {songs.slice(0, 3).map(s => <div className={"row" + (current?.task_id === s.task_id && playing ? " joue" : "")} key={s.task_id}>
+          <img {...pochette(s.task_id)} alt="" />
+          <span className="infos"><strong>{titreDe(s.prompt)}</strong><small>{[durees[s.task_id] && "◷ " + durees[s.task_id], genreDe(s.prompt)].filter(Boolean).join("  •  ")}</small></span>
+          <span className={"etat " + s.status}>{s.status === "SUCCESS" ? "✓ Réussi" : s.status === "FAILURE" ? "✕ Échec" : "En cours"}</span>
+          <button className="lire" disabled={!s.song_url} onClick={() => current?.task_id === s.task_id ? toggle() : play(s)} aria-label="Écouter">{current?.task_id === s.task_id && playing ? "❚❚" : "▶"}</button>
+          <button className="plus" onClick={() => go("sons")} aria-label="Plus d’options">⋮</button>
+          {s.song_url && <audio preload="metadata" src={s.song_url} onLoadedMetadata={e => { const d = Math.round(e.currentTarget.duration); if (isFinite(d)) setDurees(x => ({ ...x, [s.task_id]: Math.floor(d / 60) + ":" + String(d % 60).padStart(2, "0") })); }} />}
+        </div>)}
         <p className="notice">{msg}</p>
+      </div>}
+      {view === "alertes" && <div>
+        <h2>Notifications</h2>
+        {songs.length === 0 && <p>Vos chansons prêtes apparaîtront ici.</p>}
+        {songs.slice(0, 10).map(s => <button className="panel alerte" key={s.task_id} onClick={() => go("sons")}><strong>{titreDe(s.prompt)}</strong><small>{etat(s)}</small></button>)}
       </div>}
       <form className="panel" hidden={view !== "credits"} onSubmit={pay}>
         <p><strong>Crédits : {credits} chanson(s)</strong></p>
@@ -463,14 +513,23 @@ function Studio() {
         <p className="notice">Téléchargez vos chansons : les liens expirent au bout de 7 jours.</p>
       <div className="history">{songs.length === 0 && <p>Aucune chanson. Touchez « Créer » pour composer la première.</p>}
         {songs.map(s => <div className="history-item" key={s.task_id}>
-          <button className="art" style={cover(s.task_id || s.prompt)} disabled={!s.song_url} onClick={() => play(s)} aria-label="Écouter">{s.song_url ? "▶" : "…"}</button>
+          <button className="art" disabled={!s.song_url} onClick={() => play(s)} aria-label="Écouter"><img {...pochette(s.task_id || s.prompt)} alt="" /><span>{s.song_url ? "▶" : "…"}</span></button>
           <div><strong>{s.prompt.slice(0, 60)}</strong><small>{s.status === "SUCCESS" ? "Prête" : s.status === "FAILURE" ? "Échec, crédit rendu" : "Composition en cours"}</small></div>
           {s.song_url && <a href={s.song_url} target="_blank" rel="noreferrer" aria-label="Télécharger">↓</a>}
           {s.status === "SUCCESS" && <Offrir api={api} task={s.task_id} pour={s.prompt.match(/^Chanson dédiée à (.+?) :/)?.[1]} />}
         </div>)}</div>
         <p className="notice">{msg}</p>
       </div>}
-      {view === "voix" && <Voices api={api} choisir={v => { setArtiste(v); go("creer"); }} />}
+      {view === "cadeaux" && <div>
+        <h2>Cadeaux</h2>
+        <p className="muted">Choisissez une chanson prête et offrez-la à un proche.</p>
+        {!songs.some(s => s.status === "SUCCESS") && <button className="primary wide" onClick={() => go("creer")}>Créer une chanson à offrir</button>}
+        {songs.filter(s => s.status === "SUCCESS").map(s => <div className="panel" key={s.task_id}>
+          <strong>{titreDe(s.prompt)}</strong>
+          <Offrir api={api} task={s.task_id} pour={s.prompt.match(/^Chanson dédiée à (.+?) :/)?.[1]} />
+        </div>)}
+      </div>}
+      {(view === "voix" || view === "artiste") && <Voices key={view} espace={view === "artiste"} api={api} choisir={v => { setArtiste(v); go("creer"); }} />}
       {view === "affiliation" && <Affiliation sb={sb} />}
       {view === "stats" && <div>
         <h2>Statistiques</h2>
@@ -484,14 +543,14 @@ function Studio() {
     <audio ref={player} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => step(1)} />
     {connecte && <div className="bottom">
       {current && <div className="mini">
-        <div className="art" style={cover(current.task_id)} />
+        <img className="art" {...pochette(current.task_id)} alt="" />
         <strong>{current.prompt.slice(0, 40)}</strong>
         <button onClick={() => step(-1)} aria-label="Précédente">⏮</button>
         <button className="play" onClick={toggle} aria-label={playing ? "Pause" : "Lecture"}>{playing ? "❚❚" : "▶"}</button>
         <button onClick={() => step(1)} aria-label="Suivante">⏭</button>
       </div>}
       <nav className="tabbar">{[["accueil", "Accueil"], ["creer", "Créer"], ["sons", "Mes sons"], ["credits", "Crédits"]].map(([id, l]) =>
-        <button key={id} className={view === id ? "on" : ""} onClick={() => go(id)}><Icon n={id} />{l}</button>)}</nav>
+        <button key={id} className={view === id ? "on" : ""} onClick={() => go(id)}><Icon n={id === "credits" ? "wallet" : id} />{l}</button>)}</nav>
     </div>}
     {!connecte && <a className="wa" href={WHATSAPP} target="_blank" rel="noopener noreferrer"><span aria-hidden="true">💬</span> Aide WhatsApp</a>}
     {(!connecte || view === "params") && <footer>© TubeTop{view === "params" && <> · Musique générée avec <a href="https://treblo.com" target="_blank" rel="noreferrer">Treblo</a></>}</footer>}
