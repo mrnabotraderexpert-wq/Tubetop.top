@@ -17,7 +17,7 @@ export function Offrir({ api, task, pour }: { api: Api; task: string; pour?: str
     setBusy(true); setMsg("Préparation du cadeau…");
     try {
       const d = await api({ pour: f.get("pour"), de: f.get("de"), message: f.get("message"), task_id: task, photo: img?.size ? await photo(img) : "" }, "cadeau");
-      if (d?.id) { setLien(`https://tubetop.top/?cadeau=${d.id}`); setMsg("Votre cadeau est prêt."); }
+      if (d?.id) { setLien(`https://tubetop.top/c/?cadeau=${d.id}`); setMsg("Votre cadeau est prêt."); }
       else setMsg(d?.error || "Cadeau non créé. Réessayez.");
     } catch (x: any) { setMsg(x?.message || "Cadeau non créé. Réessayez."); }
     setBusy(false);
