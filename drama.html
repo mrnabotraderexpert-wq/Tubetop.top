@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>TubeTop : Drama voice</title>
+<style>
+body{margin:auto;max-width:620px;padding:16px;background:#221a2e;color:#f7f3fa;font:17px/1.5 system-ui,sans-serif}
+h1{border-bottom:4px solid #ff7a59;padding-bottom:8px;font-size:1.5rem}
+input,select,textarea,button,audio,a{display:block;box-sizing:border-box;width:100%;margin-top:10px;font:inherit}
+input,select,textarea{padding:12px;border-radius:8px;border:1px solid #66547f;background:#33283f;color:inherit}
+button{padding:12px;border:0;border-radius:8px;background:#ff7a59;color:#221a2e;font-weight:700}
+button:disabled{opacity:.5}
+a{color:#ffb39e}
+</style>
+</head>
+<body>
+<h1>Drama voice</h1>
+<p id="msg" role="status">Connectez-vous d'abord avec votre compte admin.</p>
+<input id="mail" type="email" placeholder="E-mail admin">
+<input id="mdp" type="password" placeholder="Mot de passe">
+<button id="entrer">Se connecter</button>
+<input id="idee" maxlength="500" placeholder="Idée : une mère découvre un secret">
+<select id="langue"><option>français</option><option>bambara</option><option>songhaï</option></select>
+<button id="ecrire">Écrire la scène</button>
+<textarea id="texte" rows="12" placeholder="Awa: ...&#10;Moussa: ..."></textarea>
+<button id="creer">Créer le drama</button>
+<audio id="son" controls hidden></audio>
+<a id="lien" download="drama.wav" hidden>Télécharger</a>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
+<script>
+const db = supabase.createClient("https://mhqxosbrcrglqygzaser.supabase.co", "sb_publishable_Sb0nlZpIQ9dnZ9tMyi4Y0g_qu1RaWXE");
+const $ = id => document.getElementById(id);
+const dire = t => $("msg").textContent = t;
+
+async function appel(body) {
+  const { data, error } = await db.functions.invoke("drama", { body });
+  if (error) {
+    let m = "Connexion impossible.";
+    try { m = (await error.context.json()).error || m; } catch {}
+    throw new Error(m);
+  }
+  return data;
+}
+
+function lancer(id, travail) {
+  $(id).onclick = async () => {
+    $(id).disabled = true;
+    dire("Patientez...");
+    try { await travail(); } catch (e) { dire(e.message); }
+    $(id).disabled = false;
+  };
+}
+
+lancer("entrer", async () => {
+  const { error } = await db.auth.signInWithPassword({ email: $("mail").value.trim(), password: $("mdp").value });
+  dire(error ? "E-mail ou mot de passe incorrect." : "Connecté.");
+});
+
+lancer("ecrire", async () => {
+  const r = await appel({ action: "ecrire", idee: $("idee").value, langue: $("langue").value });
+  $("texte").value = r.texte;
+  dire("Relisez et corrigez la scène.");
+});
+
+lancer("creer", async () => {
+  const r = await appel({ action: "dire", texte: $("texte").value });
+  let o = Uint8Array.from(atob(r.audio), c => c.charCodeAt(0));
+  // Son brut (PCM 24 kHz mono 16 bits) : on ajoute l'en-tête WAV.
+  if (String.fromCharCode(...o.slice(0, 4)) !== "RIFF") {
+    const h = new DataView(new ArrayBuffer(44)), t = (p, s) => [...s].forEach((c, i) => h.setUint8(p + i, c.charCodeAt(0)));
+    t(0, "RIFF"); h.setUint32(4, 36 + o.length, true); t(8, "WAVEfmt ");
+    h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 1, true);
+    h.setUint32(24, 24000, true); h.setUint32(28, 48000, true); h.setUint16(32, 2, true); h.setUint16(34, 16, true);
+    t(36, "data"); h.setUint32(40, o.length, true);
+    o = new Blob([h, o]);
+  }
+  const url = URL.createObjectURL(new Blob([o], { type: "audio/wav" }));
+  $("son").src = $("lien").href = url;
+  $("son").hidden = $("lien").hidden = false;
+  dire("Drama prêt.");
+});
+</script>
+</body>
+</html>
