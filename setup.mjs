@@ -5,6 +5,8 @@ for (const [from, to] of [["layout.tsx","layout.tsx"],["studio.tsx","page.tsx"],
 
 // Fichiers nécessaires à l'application Android (manifeste et icônes).
 fs.mkdirSync("public", { recursive: true });
+// Page d'essai Drama voice.
+if (fs.existsSync("drama.html")) fs.copyFileSync("drama.html", "public/drama.html");
 const icons = [192, 512].map(s => ({ src: `/icon-${s}.png`, sizes: `${s}x${s}`, type: "image/png", purpose: "any maskable" }));
 for (const f of ["casque", "p1", "p2", "p3"]) fs.copyFileSync(`${f}.webp`, `public/${f}.webp`);
 // Images d'aperçu (WhatsApp, Facebook) et page des liens cadeaux.
